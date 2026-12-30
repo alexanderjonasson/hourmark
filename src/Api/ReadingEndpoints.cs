@@ -8,9 +8,6 @@ namespace Hourmark.Api;
 
 public static class ReadingEndpoints
 {
-    // The server runs in UTC, but the users are in Sweden. Without this, today's reading is refused just after midnight.
-    private static readonly TimeZoneInfo SwedishTime = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
-
     public static void MapReadings(this RouteGroupBuilder api)
     {
         RouteGroupBuilder readings = api.MapGroup("/machines/{machineId:int}/readings").WithTags("Readings");
@@ -47,21 +44,10 @@ public static class ReadingEndpoints
             return TypedResults.NotFound();
         }
 
-        // The database would round more decimals without telling the user.
-        if (decimal.Round(request.Hours, 2) != request.Hours)
-        {
-            return Refuse("The reading can have at most two decimals.");
-        }
-
-        List<Reading> savedReadings = await db.Readings
-            .Where(reading => reading.MachineId == machineId)
-            .Select(reading => new Reading(reading.Date, reading.Hours))
-            .ToListAsync(cancellationToken);
-        DateOnly today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), SwedishTime).DateTime);
-
         // shortcut: two readings with different dates saved in the same instant are not compared with each other,
         // use a serializable transaction when one machine has several people entering readings
-        string? error = ReadingRules.FindError(new Reading(request.Date, request.Hours), savedReadings, today);
+        string? error = await db.FindReadingErrorAsync(
+            machineId, new Reading(request.Date, request.Hours), time.SwedishToday(), cancellationToken);
         if (error is not null)
         {
             return Refuse(error);

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Hourmark.Domain;
 
 namespace Hourmark.Api;
 
@@ -43,3 +44,35 @@ public sealed record AddReadingRequest
 }
 
 public sealed record ReadingResponse(DateOnly Date, decimal Hours);
+
+public sealed record CreatePlanRequest
+{
+    [Required, MaxLength(100)]
+    public required string Name { get; init; }
+
+    [Range(1, 20_000)]
+    public int? IntervalHours { get; init; }
+
+    [Range(1, 120)]
+    public int? IntervalMonths { get; init; }
+}
+
+public sealed record PlanResponse(int Id, string Name, int? IntervalHours, int? IntervalMonths);
+
+public sealed record MarkAsDoneRequest
+{
+    public required DateOnly Date { get; init; }
+
+    [Range(0, 1_000_000)]
+    public required decimal Hours { get; init; }
+}
+
+public sealed record ServiceResponse(
+    int MachineId,
+    string MachineName,
+    int PlanId,
+    string PlanName,
+    int? IntervalHours,
+    int? IntervalMonths,
+    ServiceDone? LastDone,
+    ServiceForecast Forecast);

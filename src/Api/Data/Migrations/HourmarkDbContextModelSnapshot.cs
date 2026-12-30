@@ -54,6 +54,39 @@ namespace Hourmark.Api.Data.Migrations
                     b.ToTable("Machines");
                 });
 
+            modelBuilder.Entity("Hourmark.Api.Data.MachinePlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("IntervalHours")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("IntervalMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MachineId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MachineId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Plans", t =>
+                        {
+                            t.HasCheckConstraint("CK_Plans_Interval", "[IntervalHours] IS NOT NULL OR [IntervalMonths] IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("Hourmark.Api.Data.MachineReading", b =>
                 {
                     b.Property<int>("MachineId")
@@ -69,6 +102,23 @@ namespace Hourmark.Api.Data.Migrations
                     b.HasKey("MachineId", "Date");
 
                     b.ToTable("Readings");
+                });
+
+            modelBuilder.Entity("Hourmark.Api.Data.PlanDone", b =>
+                {
+                    b.Property<int>("PlanId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Hours")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
+                    b.HasKey("PlanId", "Date", "Hours");
+
+                    b.ToTable("PlanDone");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser", b =>
@@ -211,11 +261,29 @@ namespace Hourmark.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Hourmark.Api.Data.MachinePlan", b =>
+                {
+                    b.HasOne("Hourmark.Api.Data.Machine", null)
+                        .WithMany("Plans")
+                        .HasForeignKey("MachineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Hourmark.Api.Data.MachineReading", b =>
                 {
                     b.HasOne("Hourmark.Api.Data.Machine", null)
                         .WithMany("Readings")
                         .HasForeignKey("MachineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hourmark.Api.Data.PlanDone", b =>
+                {
+                    b.HasOne("Hourmark.Api.Data.MachinePlan", null)
+                        .WithMany("Done")
+                        .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -249,7 +317,14 @@ namespace Hourmark.Api.Data.Migrations
 
             modelBuilder.Entity("Hourmark.Api.Data.Machine", b =>
                 {
+                    b.Navigation("Plans");
+
                     b.Navigation("Readings");
+                });
+
+            modelBuilder.Entity("Hourmark.Api.Data.MachinePlan", b =>
+                {
+                    b.Navigation("Done");
                 });
 #pragma warning restore 612, 618
         }

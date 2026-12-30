@@ -59,6 +59,19 @@ public class ReadingRulesTests
             ReadingRules.FindError(new Reading(between, 1150), saved, Today));
     }
 
+    // Services done are compared as well, and two of them can have the same date.
+    [Theory]
+    [InlineData(15, 1202, "The reading cannot be lower than 1204 h from 2026-12-10.")]
+    [InlineData(5, 1202, "The reading cannot be higher than 1200 h from 2026-12-10.")]
+    public void Closest_hours_count_when_two_values_have_the_same_date(int day, int hours, string error)
+    {
+        DateOnly sameDay = new(2026, 12, 10);
+        Reading typed = new(new DateOnly(2026, 12, day), hours);
+
+        Assert.Equal(error, ReadingRules.FindError(typed, [new(sameDay, 1200), new(sameDay, 1204)], new(2026, 12, 30)));
+        Assert.Equal(error, ReadingRules.FindError(typed, [new(sameDay, 1204), new(sameDay, 1200)], new(2026, 12, 30)));
+    }
+
     [Fact]
     public void Reading_in_the_future_is_refused() =>
         Assert.Equal(
