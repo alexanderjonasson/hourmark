@@ -8,6 +8,10 @@ Machines are serviced by running hours, not only by date. Hourmark turns the hou
 
 Every machine is a measuring tape in hours. The black line is now, services hang from the hour where they are due, and red is overdue.
 
+## Why this project
+
+I worked as a service technician on drilling rigs at Epiroc before I became a developer. Hourmark starts from a question that comes with that kind of machine: which service is next, and when? The rules follow how service works in practice, such as intervals of 250, 500 and 1,000 hours, and time limits for machines that mostly stand still.
+
 ## What it does
 
 - Keeps every hour reading and refuses one that cannot be right, such as fewer hours than last time
