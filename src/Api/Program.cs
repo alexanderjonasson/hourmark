@@ -68,6 +68,14 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+// The React app, built from web/ into wwwroot. Files in assets get a new name when they change and can be kept for ever.
+// index.html must be asked for each time, otherwise it points at files that the last deploy removed.
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = file => file.Context.Response.Headers.CacheControl =
+        file.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

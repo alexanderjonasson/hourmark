@@ -33,7 +33,8 @@ public sealed record CreateMachineRequest
     public string? SerialNumber { get; init; }
 }
 
-public sealed record MachineResponse(int Id, string Name, string? Model, string? SerialNumber);
+public sealed record MachineResponse(
+    int Id, string Name, string? Model, string? SerialNumber, ReadingResponse? LatestReading);
 
 public sealed record AddReadingRequest
 {

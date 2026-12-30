@@ -491,3 +491,6 @@ dist/
 !.env.example
 appsettings.*.local.json
 .claude/settings.local.json
+
+# The React app is built into the API from web/
+src/Api/wwwroot/

@@ -17,6 +17,12 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build and test the React app
+        working-directory: web
+        run: npm ci && npm run build && npm test
       - name: Start SQL Server
         run: docker compose up -d --wait
       - run: dotnet tool restore
@@ -40,6 +46,13 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Before publish, which takes the built files along from src/Api/wwwroot.
+      - name: Build the React app
+        working-directory: web
+        run: npm ci && npm run build
       - run: dotnet publish src/Api -c Release -o publish
       - uses: azure/login@v3
         with:
@@ -58,5 +71,7 @@ jobs:
         with:
           app-name: hourmark
           package: publish
-      - name: Check that the app answers
-        run: curl --fail --silent --show-error --max-time 60 --retry 10 --retry-delay 10 --retry-all-errors https://hourmark.azurewebsites.net/health
+      - name: Check that the API and the start page answer
+        run: >-
+          curl --fail --silent --show-error --output /dev/null --max-time 60 --retry 10 --retry-delay 10 --retry-all-errors
+          https://hourmark.azurewebsites.net/health --output /dev/null https://hourmark.azurewebsites.net/

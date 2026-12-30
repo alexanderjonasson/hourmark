@@ -21,7 +21,22 @@ public class MachineTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         MachineResponse? saved = await _client.GetFromJsonAsync<MachineResponse>(response.Headers.Location);
         Assert.NotNull(saved);
-        Assert.Equal(new MachineResponse(saved.Id, "Excavator", "Volvo EC220", "VCE-1"), saved);
+        Assert.Equal(new MachineResponse(saved.Id, "Excavator", "Volvo EC220", "VCE-1", null), saved);
+    }
+
+    [Fact]
+    public async Task Machine_shows_its_latest_reading_by_date()
+    {
+        Uri machine = (await _client.PostAsJsonAsync("/api/machines", new { name = "Excavator" })).Headers.Location!;
+        await _client.PostAsJsonAsync($"{machine}/readings", new { date = "2026-11-01", hours = 900 });
+        await _client.PostAsJsonAsync($"{machine}/readings", new { date = "2026-12-01", hours = 1060 });
+        await _client.PostAsJsonAsync($"{machine}/readings", new { date = "2026-11-15", hours = 1000 });
+
+        ReadingResponse expected = new(new DateOnly(2026, 12, 1), 1060);
+        Assert.Equal(expected, (await _client.GetFromJsonAsync<MachineResponse>(machine))?.LatestReading);
+        Assert.Equal(
+            [expected],
+            (await _client.GetFromJsonAsync<List<MachineResponse>>("/api/machines") ?? []).Select(m => m.LatestReading));
     }
 
     [Fact]
