@@ -1,0 +1,759 @@
+/* Registered as numbers, so the browser can count between two values and the whole tape slides. */
+@property --hours {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --due {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --ink: #0b2f35;
+  --petrol: #0d4a52;
+  --teal: #1f7f86;
+  --red: #c8281e;
+  --soft: #4f6a72;
+  --slide: 0.7s cubic-bezier(0.3, 0.8, 0.25, 1);
+  --spring: 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  background: #fff;
+  color: var(--ink);
+  font: 18px/1.4 'Sofia Sans Variable', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid #1673e6;
+  outline-offset: 3px;
+}
+
+/* Everything on the page is placed from the now line: where it stands, and how wide one hour is. */
+body {
+  container-type: inline-size;
+}
+.page {
+  --line: 24cqw;
+  --hour: calc(100cqw / 850);
+  --gap: 28px;
+  position: relative;
+  min-height: 100dvh;
+  overflow-x: clip;
+  overflow-wrap: anywhere;
+  padding-bottom: 60px;
+}
+.page::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--line) - 2px);
+  width: 4px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px #fff;
+  transform-origin: top;
+  animation: draw 0.8s cubic-bezier(0.6, 0, 0.2, 1);
+  pointer-events: none;
+}
+.top,
+.under {
+  display: grid;
+  grid-template-columns: calc(var(--line) - var(--gap)) minmax(0, 1fr);
+  column-gap: calc(var(--gap) * 2);
+}
+.top {
+  padding: 56px 40px 64px 0;
+}
+.word,
+.side {
+  padding-left: 32px;
+  text-align: right;
+}
+.word {
+  font: 900 40px/1 'Sofia Sans Extra Condensed Variable';
+}
+h1 {
+  max-width: 34ch;
+  font-size: clamp(25px, 2.6cqw, 38px);
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+h1 strong {
+  color: var(--red);
+  font-weight: 750;
+}
+.top .button {
+  margin-top: 20px;
+}
+
+/* The tape */
+.machine {
+  margin-bottom: 44px;
+  transition: --hours var(--slide);
+  animation: roll 1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--turn) * 80ms);
+}
+.tape {
+  position: relative;
+  height: 74px;
+  overflow: hidden;
+  background: var(--petrol);
+  color: #fff;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.tape > span {
+  position: absolute;
+}
+.hundred {
+  left: var(--line);
+  width: calc(var(--hour) * 100);
+}
+.ticks {
+  /* The pattern repeats every 100 h, so it only has to move within one of them. */
+  --shift: calc(mod(var(--line) - var(--hour) * var(--hours), var(--hour) * 100) - var(--hour) * 100);
+  --wide: calc(100cqw + var(--hour) * 200);
+  inset: 0;
+  background:
+    repeating-linear-gradient(90deg, #fff 0 2px, transparent 2px calc(var(--hour) * 50)) var(--shift) 100% / var(--wide) 24px no-repeat,
+    repeating-linear-gradient(90deg, #ffffffa8 0 1px, transparent 1px calc(var(--hour) * 10)) var(--shift) 100% / var(--wide) 12px no-repeat;
+}
+/* Longer ticks that only show near the pointer, so the scale seems to rise under it. */
+.ticks.near {
+  background:
+    repeating-linear-gradient(90deg, #fff 0 2px, transparent 2px calc(var(--hour) * 10)) var(--shift) 100% / var(--wide) 100% no-repeat;
+  mask: radial-gradient(ellipse 90px 46px at var(--x, 0) 100%, #000 55%, transparent);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform var(--spring);
+}
+.mark {
+  top: 0;
+  left: 0;
+  height: 100%;
+  padding: 8px 0 0 8px;
+  border-left: 2px solid #fff;
+  transform: translateX(calc(var(--line) + var(--hour) * (var(--at) - var(--hours))));
+  font: 650 24px/1 'Sofia Sans Extra Condensed Variable';
+}
+.mark.hidden {
+  color: transparent;
+}
+.due {
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: #fff;
+  transform: translateX(min(calc(var(--line) + var(--hour) * (var(--due) - var(--hours))), calc(100cqw - 4px)));
+  transition: --due var(--slide);
+}
+.late-part {
+  inset: 0 auto 0 0;
+  width: calc(var(--hour) * (var(--hours) - var(--from)));
+  background: var(--red);
+  transform: translateX(calc(var(--line) + var(--hour) * (var(--from) - var(--hours))));
+}
+.interval {
+  inset: 0 auto 0 0;
+  width: calc(var(--hour) * (var(--to) - var(--from)));
+  background: var(--teal);
+  translate: calc(var(--line) + var(--hour) * (var(--from) - var(--hours)));
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.2s;
+}
+.interval.on {
+  transform: none;
+  opacity: 1;
+}
+.late-part ~ .interval {
+  mix-blend-mode: screen;
+}
+.cursor {
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: #fff;
+  transform: translateX(var(--x, 0));
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.readout {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  padding: 5px 10px 6px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.readout.flip {
+  right: 2px;
+  left: auto;
+}
+
+/* The machine beside the line, and its services hanging from the tape */
+.under {
+  padding-right: 40px;
+}
+.side {
+  grid-row: 1 / span 3;
+}
+.rest {
+  grid-column: 2;
+}
+h2 {
+  font: 800 clamp(34px, 3.4cqw, 50px)/0.95 'Sofia Sans Extra Condensed Variable';
+}
+.side h2 {
+  margin-top: 14px;
+}
+.name {
+  display: inline-block;
+  padding-bottom: 6px;
+  color: inherit;
+  text-decoration: none;
+  background: linear-gradient(currentColor 0 0) 100% 100% / 0 4px no-repeat;
+  transition:
+    background-size 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    translate var(--spring);
+}
+.open > .under .name {
+  background-size: 100% 4px;
+}
+.hours {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 6px;
+  cursor: text;
+}
+.hours input {
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--petrol) 0 0) 100% 100% / 0 4px no-repeat;
+  box-shadow: inset 0 -1px var(--ink);
+  font: 750 36px/1 'Sofia Sans Extra Condensed Variable';
+  text-align: right;
+  transition: background-size 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.hours input:focus {
+  outline: none;
+  background-size: 100% 4px;
+}
+.hours input::placeholder {
+  color: var(--soft);
+}
+.refused {
+  color: var(--red);
+  animation: refuse 0.35s;
+}
+.when,
+.hint,
+.about {
+  color: var(--soft);
+}
+.save {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  animation: appear 0.2s;
+}
+.save input,
+.field input {
+  height: 48px;
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: #fff;
+}
+.save input {
+  width: 150px;
+}
+.flags {
+  position: relative;
+  grid-column: 2;
+  min-height: calc(var(--rows) * 60px + 8px);
+}
+.flag {
+  position: absolute;
+  top: 0;
+  left: calc(0px - var(--line) - var(--gap));
+  transform: translateX(min(calc(var(--line) + var(--hour) * (var(--due) - var(--hours))), calc(100cqw - 3px)));
+  transition: --due var(--slide);
+}
+.stem {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: calc(var(--row) * 60px + 54px);
+  background: var(--ink);
+  transform-origin: top;
+  transition: scale var(--spring);
+  pointer-events: none;
+}
+.flag button {
+  position: absolute;
+  top: calc(var(--row) * 60px + 8px);
+  left: 4px;
+  width: max-content;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 14px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 0 0 10px;
+  background: #fff;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: transform var(--spring);
+}
+.flip button {
+  right: 0;
+  left: auto;
+  padding: 0 10px 0 0;
+  text-align: right;
+}
+.flag b {
+  font-weight: 750;
+}
+.flag b,
+.flag small {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flag small {
+  grid-row: 2;
+  font-size: 17px;
+}
+.late b,
+.late small {
+  color: var(--red);
+}
+.do {
+  grid-area: 1 / 2 / 3;
+  padding: 11px 16px;
+  background: var(--petrol);
+  color: #fff;
+  font-weight: 700;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.flip .do {
+  grid-area: 1 / 1 / 3;
+  clip-path: inset(0 0 0 100%);
+}
+.flip b,
+.flip small {
+  grid-column: 2;
+}
+.late .do {
+  background: var(--red);
+  clip-path: inset(0);
+}
+.flag button:focus-visible .do,
+.flag button[aria-expanded='true'] .do {
+  clip-path: inset(0);
+}
+.unplaced {
+  position: static;
+}
+.unplaced,
+.behind {
+  left: 0;
+  transform: none;
+}
+/* The place beside the machine's name is taken, so what is late hangs on the right of the line. */
+.behind button {
+  left: 0;
+  padding-left: 0;
+}
+.unplaced .stem,
+.behind .stem {
+  display: none;
+}
+.no-plans {
+  padding-top: 10px;
+}
+
+/* Forms, buttons and links */
+.form {
+  margin: 14px 0 8px;
+  animation: appear 0.25s;
+}
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 170px;
+  gap: 5px;
+  max-width: 320px;
+  font-weight: 650;
+}
+.field input {
+  width: 100%;
+  transition: box-shadow 0.2s;
+}
+.field input:focus {
+  outline: none;
+  box-shadow: inset 0 -6px var(--teal);
+}
+.field small {
+  font-size: 16px;
+  font-weight: 400;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 16px;
+}
+.button {
+  min-height: 48px;
+  padding: 0 22px;
+  background: linear-gradient(var(--teal) 0 0) 0 0 / 0 100% no-repeat var(--petrol);
+  color: #fff;
+  font-weight: 700;
+  transition:
+    background-size 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.1s;
+}
+.button:active,
+.flag button:active .do {
+  transform: translateY(3px);
+}
+.button[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+.link {
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  background:
+    linear-gradient(currentColor 0 0) 0 calc(50% + 13px) / 0 3px no-repeat,
+    linear-gradient(currentColor 0 0) 0 calc(50% + 12px) / 100% 1px no-repeat;
+  transition: background-size 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+a.link {
+  display: inline-flex;
+  align-items: center;
+}
+.error {
+  margin-top: 8px;
+  color: var(--red);
+  font-weight: 650;
+}
+.note:focus {
+  outline: none;
+}
+.waiting,
+.note {
+  margin-top: 8px;
+  animation: appear 0.25s;
+}
+
+/* What folds out */
+.unfold {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0.4s;
+}
+.unfold.open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+.unfold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.details {
+  padding-top: 22px;
+  padding-bottom: 20px;
+}
+.about span {
+  display: block;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 36px 56px;
+}
+h3 {
+  font: 800 28px/1.1 'Sofia Sans Extra Condensed Variable';
+}
+.lines {
+  margin-top: 10px;
+}
+.lines + h3 {
+  margin-top: 30px;
+}
+.lines li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 20px;
+  padding: 5px 0;
+}
+.remove {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+/* The blank tape */
+.blank-tape {
+  display: flex;
+  align-items: center;
+  height: 74px;
+  padding-left: calc(var(--line) + var(--gap));
+  background:
+    repeating-linear-gradient(90deg, var(--petrol) 0 2px, transparent 2px calc(var(--hour) * 10)) calc(var(--line) - var(--hour) * 300) 100% / calc(100cqw + var(--hour) * 400) 12px no-repeat,
+    linear-gradient(#e3eeee 0 0);
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 750;
+  text-decoration: none;
+  transition:
+    background-size var(--spring),
+    background-position 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.blank-tape span {
+  padding: 4px 10px;
+  margin-left: -10px;
+  background: #e3eeee;
+}
+.blank-tape:focus-visible {
+  outline-offset: -4px;
+}
+.foot {
+  margin-top: 28px;
+}
+.foot .side {
+  justify-self: end;
+  padding-left: 0;
+}
+.example {
+  margin-top: 14px;
+  color: var(--soft);
+}
+.example + .rest h2 {
+  margin-top: 26px;
+}
+
+/* A touch screen would keep the hover look after a tap. */
+@media (hover: hover) {
+  .tape:hover .cursor {
+    opacity: 1;
+  }
+  .tape:hover .near {
+    transform: none;
+  }
+  .name:hover {
+    background-size: 100% 4px;
+    translate: 6px 0;
+  }
+  .hours:hover input {
+    background-size: 100% 4px;
+  }
+  .flag button:hover {
+    transform: translateY(6px);
+  }
+  .flag:has(button:hover) .stem {
+    scale: 2 1;
+  }
+  .flag button:hover .do {
+    clip-path: inset(0);
+  }
+  .button:hover {
+    background-size: 100% 100%;
+  }
+  .link:hover {
+    background-size:
+      100% 3px,
+      100% 1px;
+  }
+  .blank-tape:hover {
+    background-position:
+      calc(var(--line) - var(--hour) * 400) 100%,
+      0 0;
+    background-size:
+      calc(100cqw + var(--hour) * 400) 30px,
+      auto;
+  }
+}
+/* On touch the finger draws along the tape. */
+@media (hover: none) {
+  .tape:active .cursor {
+    opacity: 1;
+  }
+  .tape:active .near {
+    transform: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .page {
+    --hour: calc(100cqw / 370);
+  }
+}
+@media (max-width: 1220px) {
+  .page {
+    --line: 22px;
+    --gap: 18px;
+  }
+  .top,
+  .under {
+    display: block;
+    padding-right: 16px;
+    padding-left: calc(var(--line) + var(--gap));
+  }
+  .top {
+    padding-top: 26px;
+    padding-bottom: 36px;
+  }
+  .word {
+    margin-bottom: 18px;
+    font-size: 32px;
+  }
+  .word,
+  .side {
+    padding-left: 0;
+    text-align: left;
+  }
+  .under > .side:has(.reading) {
+    margin-bottom: 8px;
+  }
+  .save {
+    justify-content: flex-start;
+  }
+  .hours input {
+    text-align: left;
+  }
+  /* The marks stay on the tape, and the services become a list under it. */
+  .flags {
+    display: flex;
+    flex-direction: column;
+    max-width: 620px;
+    min-height: 0;
+  }
+  .flag {
+    position: static;
+    order: var(--order);
+    transform: none;
+  }
+  .stem {
+    display: none;
+  }
+  .flag button {
+    position: static;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+    padding: 9px 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .flag b,
+  .flag small {
+    grid-column: 1;
+    max-width: none;
+  }
+  .flip .do,
+  .do {
+    grid-area: 1 / 2 / 3;
+    clip-path: inset(0);
+  }
+  .flag:not(.late) .do {
+    background: none;
+    color: var(--petrol);
+    padding: 11px 0;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+@keyframes draw {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes roll {
+  from {
+    --hours: var(--start);
+    opacity: 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes refuse {
+  25% {
+    transform: translateX(-7px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

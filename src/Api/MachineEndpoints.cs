@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using Hourmark.Api.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -7,6 +8,16 @@ namespace Hourmark.Api;
 
 public static class MachineEndpoints
 {
+    private static readonly Expression<Func<Machine, MachineResponse>> ToResponse = machine => new MachineResponse(
+        machine.Id,
+        machine.Name,
+        machine.Model,
+        machine.SerialNumber,
+        machine.Readings
+            .OrderByDescending(reading => reading.Date)
+            .Select(reading => new ReadingResponse(reading.Date, reading.Hours))
+            .FirstOrDefault());
+
     public static void MapMachines(this RouteGroupBuilder api)
     {
         RouteGroupBuilder machines = api.MapGroup("/machines").WithTags("Machines");
@@ -21,7 +32,7 @@ public static class MachineEndpoints
             .OwnedBy(user)
             .OrderBy(machine => machine.Name)
             .ThenBy(machine => machine.Id)
-            .Select(machine => new MachineResponse(machine.Id, machine.Name, machine.Model, machine.SerialNumber))
+            .Select(ToResponse)
             .ToListAsync(cancellationToken));
 
     private static async Task<Results<Ok<MachineResponse>, NotFound>> GetMachine(
@@ -30,7 +41,7 @@ public static class MachineEndpoints
         MachineResponse? found = await db.Machines
             .OwnedBy(user)
             .Where(machine => machine.Id == id)
-            .Select(machine => new MachineResponse(machine.Id, machine.Name, machine.Model, machine.SerialNumber))
+            .Select(ToResponse)
             .SingleOrDefaultAsync(cancellationToken);
 
         return found is null ? TypedResults.NotFound() : TypedResults.Ok(found);
@@ -51,6 +62,6 @@ public static class MachineEndpoints
 
         return TypedResults.Created(
             $"/api/machines/{machine.Id}",
-            new MachineResponse(machine.Id, machine.Name, machine.Model, machine.SerialNumber));
+            new MachineResponse(machine.Id, machine.Name, machine.Model, machine.SerialNumber, LatestReading: null));
     }
 }
