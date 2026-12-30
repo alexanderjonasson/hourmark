@@ -1,7 +1,44 @@
 # Hourmark
 
-Hourmark tells machine owners which service comes next on each machine, and about which day, based on the hour readings they enter.
-It runs on https://hourmark.azurewebsites.net. The free server sleeps when nobody uses it, so the first visit can take a minute.
+Machines are serviced by running hours, not only by date. Hourmark turns the hour readings you enter into a day: "Engine oil on Excavator, about 8 January".
+
+**[Try the demo](https://hourmark.azurewebsites.net/#/demo)**, no account needed. The free server sleeps when nobody uses it, so the first visit can take a minute.
+
+![The demo: one measuring tape in hours per machine, with its services hanging from the hour where they are due](docs/demo.png)
+
+Every machine is a measuring tape in hours. The black line is now, services hang from the hour where they are due, and red is overdue.
+
+## What it does
+
+- Keeps every hour reading and refuses one that cannot be right, such as fewer hours than last time
+- Has several service plans per machine: by hours, by months, or both, where the one that comes first counts
+- Forecasts the day a service is due from how much the machine is used
+- Shows all machines on one page, with the most urgent service in the heading
+- Lets you see only your own machines. Someone else's machine answers 404, as if it did not exist
+
+## How the date is calculated
+
+A service is due every 250 hours and was last done at 1,000 h, so the next one is at 1,250 h.
+The meter showed 1,060 h on 1 December and 1,200 h on 29 December. That is 140 hours in 28 days, or 5 a day.
+The 50 hours that are left last 10 days: **8 January**.
+
+The calculation is one C# class without database or web, [`ServiceCalculator.cs`](src/Domain/ServiceCalculator.cs), and this example is one of [its tests](tests/Domain.Tests/ServiceCalculatorTests.cs).
+
+## Built with
+
+| Part | Choice |
+|---|---|
+| API | C#, .NET 10, ASP.NET Core minimal API |
+| Database | SQL Server with EF Core. Azure SQL live, Docker locally |
+| Sign-in | ASP.NET Core Identity with a cookie |
+| Page | React, TypeScript, Vite. All motion is CSS |
+| Live | Azure App Service, deployed by GitHub Actions without a stored password |
+
+Why it is built this way:
+
+1. [SQL Server, also in the tests](docs/decisions/1-sql-server-also-in-the-tests.md)
+2. [Forecasts are calculated, never stored](docs/decisions/2-forecasts-are-calculated-never-stored.md)
+3. [One app serves the page and the API](docs/decisions/3-one-app-serves-the-page-and-the-api.md)
 
 ## Run it locally
 
@@ -16,17 +53,24 @@ npm run build --prefix web
 dotnet run --project src/Api
 ```
 
-Open http://localhost:5278. The API and the page share that address. `src/Api/Hourmark.Api.http` has an example of every request.
+Open http://localhost:5278. The API and the page share that address. [`Hourmark.Api.http`](src/Api/Hourmark.Api.http) has an example of every request.
 
 To change the page, also run `npm run dev --prefix web` and open the address it prints. It updates as you save and sends API calls to port 5278.
 
-Run the tests with `dotnet test` while the database is running. They use a database of their own. `npm test --prefix web` tests what the page says about a service.
+## Tests
 
-## Accounts
+The database must be running.
 
-Sign-in uses ASP.NET Core Identity with a cookie. You only see your own machines: someone else's machine answers 404, as if it did not exist.
-A forgotten password cannot be reset, because that needs email, which is not part of version 1.
+| Command | What it tests |
+|---|---|
+| `dotnet test` | The calculation, and the whole API against a real SQL Server in a database of its own |
+| `npm test --prefix web` | What the page says about a service |
+| `npm run test:browser --prefix web` | One visit in Chrome: demo, new account, first forecast, mark as done. Build the page first |
 
-## Deployment
+GitHub runs all of them on every pull request. A push to `main` that passes updates the database and then the app.
 
-Every push to `main` that passes the tests is published to Azure App Service. The database is updated first. GitHub signs in with OpenID Connect and the app reaches the database with its own Azure identity, so no password is stored. Health check: https://hourmark.azurewebsites.net/health
+## Not in version 1
+
+- A forgotten password cannot be reset, because that needs email
+- A machine cannot be changed or deleted, and a plan is changed by deleting it and adding it again
+- A replaced hour meter, which starts again from zero, is not handled

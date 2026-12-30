@@ -48,25 +48,10 @@ public static class PlanEndpoints
         DateOnly today = time.SwedishToday();
 
         return TypedResults.Ok(machines
-            .SelectMany(machine => machine.Plans, (machine, plan) =>
-            {
-                ServiceForecast forecast = ServiceCalculator.Calculate(
-                    new ServicePlan(plan.Name, plan.IntervalHours, plan.IntervalMonths), machine.Readings, plan.Done, today);
-                return new ServiceResponse(
-                    machine.Id,
-                    machine.Name,
-                    plan.Id,
-                    plan.Name,
-                    plan.IntervalHours,
-                    plan.IntervalMonths,
-                    plan.Done.MaxBy(done => (done.Date, done.Hours)),
-                    forecast);
-            })
-            .OrderByDescending(service => service.Forecast.Status)
-            .ThenBy(service => service.Forecast.DueDate)
-            .ThenBy(service => service.MachineName)
-            .ThenBy(service => service.PlanName)
-            .ToList());
+            .SelectMany(machine => machine.Plans, (machine, plan) => ServiceList.Forecast(
+                machine.Id, machine.Name, plan.Id, plan.Name, plan.IntervalHours, plan.IntervalMonths,
+                machine.Readings, plan.Done, today))
+            .MostUrgentFirst());
     }
 
     private static async Task<Results<Created<PlanResponse>, NotFound, ProblemHttpResult>> CreatePlan(

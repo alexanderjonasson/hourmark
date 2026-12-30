@@ -1,0 +1,43 @@
+import { expect, test } from '@playwright/test'
+
+/** The day in Sweden a number of days ago as 2026-12-30, which is what the API counts with. */
+const daysAgo = (days: number) =>
+  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(Date.now() - days * 24 * 60 * 60 * 1000)
+
+test('a visitor tries the demo, creates an account and gets a first forecast', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Try the demo' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Brake inspection on Dumper is')
+  await page.getByLabel('Hours on Excavator').fill('1235')
+  await expect(page.getByText('Not saved in the demo')).toBeVisible()
+  await expect(page.getByRole('button')).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Use it with your own machines' }).click()
+  await page.getByRole('button', { name: 'I need an account' }).click()
+  await page.getByLabel('Email').fill(`${crypto.randomUUID()}@example.com`)
+  await page.getByLabel('Password').fill('correct horse battery')
+  await page.getByRole('button', { name: 'Create account' }).click()
+
+  await page.getByLabel('Name').fill('Excavator')
+  await page.getByRole('button', { name: 'Add machine' }).click()
+  await page.getByRole('textbox', { name: 'Service' }).fill('Engine oil')
+  await page.getByLabel('Every (hours)').fill('250')
+  await page.getByRole('button', { name: 'Add plan' }).click()
+  await expect(page.getByText('Engine oil is added.')).toBeVisible()
+
+  // 140 hours in 28 days is 5 a day. The service counts from the first reading, so 110 hours or 22 days are left.
+  for (const [days, hours] of [
+    [29, 1060],
+    [1, 1200],
+  ] as const) {
+    await page.getByLabel('Hours on Excavator').fill(String(hours))
+    await page.getByLabel('Date of the reading').fill(daysAgo(days))
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText(`${hours} h is saved.`)).toBeVisible()
+  }
+  await expect(page.getByRole('button', { name: /^Engine oil about .*, 110 hours left/ })).toBeVisible()
+
+  await page.getByRole('button', { name: /^Engine oil/ }).click()
+  await page.getByRole('button', { name: 'Mark as done', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^Engine oil about .*, 250 hours left/ })).toBeVisible()
+})

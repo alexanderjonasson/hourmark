@@ -65,3 +65,12 @@ DELETE {{api}}/machines/1/plans/1
 
 ### Sign out
 POST {{api}}/account/logout
+
+### Demo: made-up machines, without sign-in
+GET {{api}}/demo/services
+
+### Demo machines
+GET {{api}}/demo/machines
+
+### Readings of one demo machine
+GET {{api}}/demo/machines/1/readings

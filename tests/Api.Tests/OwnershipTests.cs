@@ -77,6 +77,16 @@ public class OwnershipTests(ApiFixture api)
             .Order();
 
         // The API description exists in Development only, see ProductionTests.
-        Assert.Equal(["/api/account/login", "/api/account/register", "/health", "/openapi/{documentName}.json"], open);
+        Assert.Equal(
+            [
+                "/api/account/login",
+                "/api/account/register",
+                "/api/demo/machines",
+                "/api/demo/machines/{machineId:int}/readings",
+                "/api/demo/services",
+                "/health",
+                "/openapi/{documentName}.json",
+            ],
+            open);
     }
 }
