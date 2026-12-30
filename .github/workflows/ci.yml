@@ -25,3 +25,30 @@ jobs:
       - name: Check that the migrations match the model
         run: dotnet ef migrations has-pending-model-changes --project src/Api --no-build
       - run: dotnet test --no-build
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: deploy
+    permissions:
+      contents: read
+      id-token: write # lets GitHub prove to Azure which repo and branch this is, so no password is stored
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish src/Api -c Release -o publish
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: hourmark
+          package: publish
+      - name: Check that the app answers
+        run: curl --fail --silent --show-error --max-time 60 --retry 10 --retry-delay 10 --retry-all-errors https://hourmark.azurewebsites.net/health

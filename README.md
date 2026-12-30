@@ -17,3 +17,7 @@ dotnet run --project src/Api
 The API answers on http://localhost:5278. `src/Api/Hourmark.Api.http` has an example of every request. There is no sign-in yet, so do not put it on the internet.
 
 Run the tests with `dotnet test` while the database is running. They use a database of their own.
+
+## Deployment
+
+Every push to `main` that passes the tests is published to Azure App Service. GitHub signs in with OpenID Connect, so no Azure password is stored. Only the health check is open until sign-in exists: https://hourmark.azurewebsites.net/health
