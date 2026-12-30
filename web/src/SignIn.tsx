@@ -6,8 +6,8 @@ import { Tape } from './Tape.tsx'
 
 const EXAMPLE = { hours: 1200, due: 1250, usePerDay: 5 }
 
-export function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
-  const [isNew, setIsNew] = useState(false)
+export function SignIn({ invited, onSignedIn }: { invited: boolean; onSignedIn: () => Promise<void> }) {
+  const [isNew, setIsNew] = useState(invited)
   const now = today()
 
   return (
@@ -15,11 +15,19 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
       <div className="top">
         <p className="word">Hourmark</p>
         <div>
-          <h1>Write down the hours. See which service comes next, and about when.</h1>
-          <a className="button" href="#/demo">
-            Try the demo
-          </a>
-          <p className="hint">No account needed</p>
+          {invited ? (
+            <h1>
+              You are invited to enter hours on somebody&rsquo;s machines. Create an account or sign in to continue.
+            </h1>
+          ) : (
+            <>
+              <h1>Write down the hours. See which service comes next, and about when.</h1>
+              <a className="button" href="#/demo">
+                Try the demo
+              </a>
+              <p className="hint">No account needed</p>
+            </>
+          )}
         </div>
       </div>
       <section

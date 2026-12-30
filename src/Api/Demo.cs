@@ -35,7 +35,7 @@ public static class Demo
 
     private static List<MachineResponse> ListMachines(DateOnly today) =>
         CreateMachines(today).ConvertAll(machine => new MachineResponse(
-            machine.Id, machine.Name, machine.Model, machine.SerialNumber, ToResponse(machine.Readings[0])));
+            machine.Id, machine.Name, machine.Model, machine.SerialNumber, ToResponse(machine.Readings[0]), IsOwner: true));
 
     private static ReadingResponse ToResponse(Reading reading) => new(reading.Date, reading.Hours);
 

@@ -595,7 +595,16 @@ h3 {
 }
 .foot .side {
   justify-self: end;
+  align-self: start;
   padding-left: 0;
+}
+.drivers {
+  max-width: 640px;
+  padding: 12px 6px 6px 0;
+}
+.link-field {
+  flex-basis: 100%;
+  max-width: none;
 }
 .example {
   margin-top: 14px;
@@ -688,6 +697,9 @@ h3 {
   .under > .side:has(.reading) {
     margin-bottom: 8px;
   }
+  .about:not(:empty) {
+    margin-bottom: 24px;
+  }
   .save {
     justify-content: flex-start;
   }
@@ -716,6 +728,10 @@ h3 {
     padding: 9px 0;
     text-align: left;
     white-space: normal;
+  }
+  .flip .label {
+    padding: 9px 0;
+    text-align: left;
   }
   .flag b,
   .flag small {

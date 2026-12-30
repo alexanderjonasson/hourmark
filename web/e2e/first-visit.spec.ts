@@ -4,7 +4,10 @@ import { expect, test } from '@playwright/test'
 const daysAgo = (days: number) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(Date.now() - days * 24 * 60 * 60 * 1000)
 
-test('a visitor tries the demo, creates an account and gets a first forecast', async ({ page }) => {
+test('a visitor tries the demo, creates an account and gets a first forecast and lets a driver in', async ({
+  page,
+  browser,
+}) => {
   await page.goto('/')
   await page.getByRole('link', { name: 'Try the demo' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Brake inspection on Dumper is')
@@ -40,4 +43,23 @@ test('a visitor tries the demo, creates an account and gets a first forecast', a
   await page.getByRole('button', { name: /^Engine oil/ }).click()
   await page.getByRole('button', { name: 'Mark as done', exact: true }).click()
   await expect(page.getByRole('button', { name: /^Engine oil about .*, 250 hours left/ })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Drivers' }).click()
+  await page.getByRole('button', { name: 'Invite a driver' }).click()
+  const link = await page.getByLabel('Link to send to the driver').inputValue()
+
+  const driver = await (await browser.newContext()).newPage()
+  await driver.goto(link)
+  await driver.getByLabel('Email').fill(`${crypto.randomUUID()}@example.com`)
+  await driver.getByLabel('Password').fill('correct horse battery')
+  await driver.getByRole('button', { name: 'Create account' }).click()
+  await driver.getByRole('button', { name: 'Accept' }).click()
+  await driver.getByLabel('Hours on Excavator').fill('1210')
+  await driver.getByRole('button', { name: 'Save' }).click()
+  await expect(driver.getByText('Engine oil', { exact: true }).first()).toBeVisible()
+  await expect(driver.getByText('Mark as done')).toHaveCount(0)
+  await expect(driver.getByText('1210 h is saved.')).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByLabel('Hours on Excavator')).toHaveValue('1210')
 })

@@ -63,6 +63,21 @@ DELETE {{api}}/machines/1/plans/1/done/latest
 ### Delete the plan and its history
 DELETE {{api}}/machines/1/plans/1
 
+### Make a link that lets one driver in
+POST {{api}}/drivers/invites
+
+### Become a driver (signed in as somebody else, with the token from the link)
+POST {{api}}/drivers/join
+Content-Type: application/json
+
+{ "token": "paste-it-here" }
+
+### List your drivers
+GET {{api}}/drivers
+
+### Remove a driver
+DELETE {{api}}/drivers/paste-the-id-here
+
 ### Sign out
 POST {{api}}/account/logout
 

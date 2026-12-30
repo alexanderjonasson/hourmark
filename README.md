@@ -14,7 +14,8 @@ Every machine is a measuring tape in hours. The black line is now, services hang
 - Has several service plans per machine: by hours, by months, or both, where the one that comes first counts
 - Forecasts the day a service is due from how much the machine is used
 - Shows all machines on one page, with the most urgent service in the heading
-- Lets you see only your own machines. Someone else's machine answers 404, as if it did not exist
+- Lets drivers in with a link. They see the owner's machines and enter hours, but only the owner changes plans and marks services as done
+- Shows only machines you own or drive. Any other machine answers 404, as if it did not exist
 
 ## How the date is calculated
 
@@ -39,6 +40,7 @@ Why it is built this way:
 1. [SQL Server, also in the tests](docs/decisions/1-sql-server-also-in-the-tests.md)
 2. [Forecasts are calculated, never stored](docs/decisions/2-forecasts-are-calculated-never-stored.md)
 3. [One app serves the page and the API](docs/decisions/3-one-app-serves-the-page-and-the-api.md)
+4. [Drivers are let in with a link](docs/decisions/4-drivers-are-let-in-with-a-link.md)
 
 ## Run it locally
 
@@ -65,7 +67,7 @@ The database must be running.
 |---|---|
 | `dotnet test` | The calculation, and the whole API against a real SQL Server in a database of its own |
 | `npm test --prefix web` | What the page says about a service |
-| `npm run test:browser --prefix web` | One visit in Chrome: demo, new account, first forecast, mark as done. Build the page first |
+| `npm run test:browser --prefix web` | One visit in Chrome: demo, new account, first forecast, mark as done, let a driver in. Build the page first |
 
 GitHub runs all of them on every pull request. A push to `main` that passes updates the database and then the app.
 

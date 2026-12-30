@@ -34,7 +34,7 @@ public sealed record CreateMachineRequest
 }
 
 public sealed record MachineResponse(
-    int Id, string Name, string? Model, string? SerialNumber, ReadingResponse? LatestReading);
+    int Id, string Name, string? Model, string? SerialNumber, ReadingResponse? LatestReading, bool IsOwner);
 
 public sealed record AddReadingRequest
 {
@@ -56,6 +56,16 @@ public sealed record CreatePlanRequest
 
     [Range(1, 120)]
     public int? IntervalMonths { get; init; }
+}
+
+public sealed record DriverResponse(string Id, string Email);
+
+public sealed record InviteResponse(string Token);
+
+public sealed record JoinRequest
+{
+    [Required, MaxLength(100)]
+    public required string Token { get; init; }
 }
 
 public sealed record PlanResponse(int Id, string Name, int? IntervalHours, int? IntervalMonths);
