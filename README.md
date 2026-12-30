@@ -2,7 +2,7 @@
 
 Machines are serviced by running hours, not only by date. Hourmark turns the hour readings you enter into a day: "Engine oil on Excavator, about 8 January".
 
-**[Try the demo](https://hourmark.azurewebsites.net/#/demo)**, no account needed. The free server sleeps when nobody uses it, so the first visit can take a minute.
+**[Try it](https://hourmark.azurewebsites.net)** without an account: "Test as owner" and "Test as driver" each give you made-up machines of your own, deleted after a day. There is also a [demo to just look at](https://hourmark.azurewebsites.net/#/demo). The free server sleeps when nobody uses it, so the first visit can take a minute.
 
 ![The demo: one measuring tape in hours per machine, with its services hanging from the hour where they are due](docs/demo.png)
 
@@ -67,7 +67,7 @@ The database must be running.
 |---|---|
 | `dotnet test` | The calculation, and the whole API against a real SQL Server in a database of its own |
 | `npm test --prefix web` | What the page says about a service |
-| `npm run test:browser --prefix web` | One visit in Chrome: demo, new account, first forecast, mark as done, let a driver in. Build the page first |
+| `npm run test:browser --prefix web` | Two visits in Chrome: from the demo to an own account that lets a driver in, and the two test buttons. Build the page first |
 
 GitHub runs all of them on every pull request. A push to `main` that passes updates the database and then the app.
 

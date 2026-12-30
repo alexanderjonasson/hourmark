@@ -12,6 +12,7 @@ public class HourmarkDbContext(DbContextOptions<HourmarkDbContext> options)
     public DbSet<MachinePlan> Plans => Set<MachinePlan>();
     public DbSet<Driver> Drivers => Set<Driver>();
     public DbSet<DriverInvite> DriverInvites => Set<DriverInvite>();
+    public DbSet<TestAccount> TestAccounts => Set<TestAccount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -46,6 +47,12 @@ public class HourmarkDbContext(DbContextOptions<HourmarkDbContext> options)
             invite.HasKey(i => i.TokenHash);
             invite.Property(i => i.TokenHash).HasMaxLength(32).IsFixedLength();
             invite.HasOne<IdentityUser>().WithMany().HasForeignKey(i => i.OwnerId);
+        });
+
+        modelBuilder.Entity<TestAccount>(account =>
+        {
+            account.HasKey(a => a.UserId);
+            account.HasOne<IdentityUser>().WithOne().HasForeignKey<TestAccount>(a => a.UserId);
         });
 
         modelBuilder.Entity<MachinePlan>(plan =>

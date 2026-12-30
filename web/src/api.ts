@@ -10,6 +10,8 @@ export type Machine = {
   isOwner: boolean
 }
 
+export type TestRole = 'Owner' | 'Driver'
+
 export type Driver = { id: string; email: string }
 
 export type Service = {
@@ -78,6 +80,8 @@ const from = (demo: boolean) => (demo ? '/demo' : '')
 export const api = {
   register: (email: string, password: string) => call('POST', '/account/register', { email, password }),
   login: (email: string, password: string) => call('POST', '/account/login', { email, password }),
+  startTest: (role: TestRole) => call('POST', '/account/test', { role }),
+  account: () => call<{ isTest: boolean }>('GET', '/account'),
   logout: () => call('POST', '/account/logout'),
 
   services: (demo: boolean) => call<Service[]>('GET', `${from(demo)}/services`),

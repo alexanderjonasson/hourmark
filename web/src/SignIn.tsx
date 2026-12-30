@@ -1,6 +1,6 @@
 import { type CSSProperties, useState } from 'react'
-import { api } from './api.ts'
-import { Field, Form } from './Form.tsx'
+import { api, type TestRole } from './api.ts'
+import { Field, Form, Waiting } from './Form.tsx'
 import { today } from './service.ts'
 import { Tape } from './Tape.tsx'
 
@@ -22,10 +22,7 @@ export function SignIn({ invited, onSignedIn }: { invited: boolean; onSignedIn: 
           ) : (
             <>
               <h1>Write down the hours. See which service comes next, and about when.</h1>
-              <a className="button" href="#/demo">
-                Try the demo
-              </a>
-              <p className="hint">No account needed</p>
+              <TestButtons onSignedIn={onSignedIn} />
             </>
           )}
         </div>
@@ -73,6 +70,47 @@ export function SignIn({ invited, onSignedIn }: { invited: boolean; onSignedIn: 
           </div>
         </div>
       </section>
+    </>
+  )
+}
+
+/** Each button signs in to made-up machines that only this visitor sees. */
+function TestButtons({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
+  const [starting, setStarting] = useState(false)
+  const [error, setError] = useState('')
+
+  async function start(role: TestRole) {
+    if (starting) return
+    setError('')
+    setStarting(true)
+    try {
+      await api.startTest(role)
+      await onSignedIn()
+    } catch (problem) {
+      setError((problem as Error).message)
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="tests">
+        <button type="button" className="button" aria-disabled={starting} onClick={() => void start('Owner')}>
+          Test as owner
+        </button>
+        <button type="button" className="button" aria-disabled={starting} onClick={() => void start('Driver')}>
+          Test as driver
+        </button>
+      </div>
+      <p className="hint">
+        No account needed. The owner plans the services, the driver enters the hours. Or{' '}
+        <a className="link" href="#/demo">
+          just look at the demo
+        </a>
+      </p>
+      <div role="alert">{error && <p className="error">{error}</p>}</div>
+      <div role="status">{starting && <Waiting />}</div>
     </>
   )
 }

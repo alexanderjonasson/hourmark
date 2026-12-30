@@ -91,6 +91,7 @@ app.MapHealthChecks("/health");
 // Everything under /api needs sign-in, except what says AllowAnonymous.
 RouteGroupBuilder api = app.MapGroup("/api").RequireAuthorization();
 api.MapAccount();
+api.MapTestAccounts();
 api.MapMachines();
 api.MapReadings();
 api.MapPlans();

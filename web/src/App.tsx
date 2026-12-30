@@ -6,7 +6,7 @@ import { AddMachine, MachineRow, Unfold } from './Machine.tsx'
 import { summarize, today } from './service.ts'
 import { SignIn } from './SignIn.tsx'
 
-type Data = { services: Service[]; machines: Machine[] }
+type Data = { services: Service[]; machines: Machine[]; isTest: boolean }
 
 /** Saves something and fetches the new dates. Throws when it was not saved. */
 export type Change = (save: () => Promise<unknown>) => Promise<void>
@@ -34,10 +34,14 @@ function Page({ demo, hash }: { demo: boolean; hash: string }) {
   const load = useCallback(async () => {
     setFailure('')
     try {
-      const [services, machines] = await Promise.all([api.services(demo), api.machines(demo)])
+      const [services, machines, { isTest }] = await Promise.all([
+        api.services(demo),
+        api.machines(demo),
+        demo ? { isTest: false } : api.account(),
+      ])
       const ids = [...order.current, ...services.map(({ machineId }) => machineId), ...machines.map(({ id }) => id)]
       order.current = [...new Set(ids)]
-      setData({ services, machines })
+      setData({ services, machines, isTest })
       setSignedOut(false)
     } catch (problem) {
       setFailure((problem as Error).message)
@@ -122,6 +126,15 @@ function Page({ demo, hash }: { demo: boolean; hash: string }) {
                 <a className="link" href="#/">
                   Use it with your own machines
                 </a>
+              </p>
+            )}
+            {data.isTest && (
+              <p className="about-demo">
+                You are testing as {owns ? 'the owner' : 'a driver'}. The machines are made up, only you see them, and
+                they are deleted after a day.{' '}
+                <button type="button" className="link" onClick={() => void signOut()}>
+                  Leave the test
+                </button>
               </p>
             )}
           </div>
