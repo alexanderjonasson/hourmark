@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Domain/">
+    <Project Path="src/Domain/Hourmark.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/Domain.Tests/">
+    <Project Path="tests/Domain.Tests/Hourmark.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
