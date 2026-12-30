@@ -2,6 +2,24 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Hourmark.Api;
 
+public sealed record RegisterRequest
+{
+    [Required, EmailAddress, MaxLength(256)]
+    public required string Email { get; init; }
+
+    [Required, MaxLength(128)]
+    public required string Password { get; init; }
+}
+
+public sealed record LoginRequest
+{
+    [Required, MaxLength(256)]
+    public required string Email { get; init; }
+
+    [Required, MaxLength(128)]
+    public required string Password { get; init; }
+}
+
 public sealed record CreateMachineRequest
 {
     [Required, MaxLength(100)]

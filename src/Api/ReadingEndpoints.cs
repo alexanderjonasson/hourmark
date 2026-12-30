@@ -1,30 +1,28 @@
+using System.Security.Claims;
 using Hourmark.Api.Data;
 using Hourmark.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hourmark.Api;
 
 public static class ReadingEndpoints
 {
-    private const int DuplicateKeyError = 2627;
-
     // The server runs in UTC, but the users are in Sweden. Without this, today's reading is refused just after midnight.
     private static readonly TimeZoneInfo SwedishTime = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
 
-    public static void MapReadings(this WebApplication app)
+    public static void MapReadings(this RouteGroupBuilder api)
     {
-        RouteGroupBuilder readings = app.MapGroup("/api/machines/{machineId:int}/readings").WithTags("Readings");
+        RouteGroupBuilder readings = api.MapGroup("/machines/{machineId:int}/readings").WithTags("Readings");
         readings.MapGet("/", ListReadings);
         readings.MapPost("/", AddReading);
         readings.MapDelete("/latest", DeleteLatestReading);
     }
 
     private static async Task<Results<Ok<List<ReadingResponse>>, NotFound>> ListReadings(
-        int machineId, HourmarkDbContext db, CancellationToken cancellationToken)
+        int machineId, ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken)
     {
-        if (!await MachineExists(machineId, db, cancellationToken))
+        if (!await OwnsMachine(machineId, user, db, cancellationToken))
         {
             return TypedResults.NotFound();
         }
@@ -39,11 +37,12 @@ public static class ReadingEndpoints
     private static async Task<Results<Created<ReadingResponse>, NotFound, ProblemHttpResult>> AddReading(
         int machineId,
         AddReadingRequest request,
+        ClaimsPrincipal user,
         HourmarkDbContext db,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
-        if (!await MachineExists(machineId, db, cancellationToken))
+        if (!await OwnsMachine(machineId, user, db, cancellationToken))
         {
             return TypedResults.NotFound();
         }
@@ -73,8 +72,7 @@ public static class ReadingEndpoints
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception)
-            when (exception.InnerException is SqlException { Number: DuplicateKeyError })
+        catch (DbUpdateException exception) when (exception.IsDuplicateKey())
         {
             // A double click: the same date was saved after the check above.
             return Refuse($"There is already a reading from {request.Date:yyyy-MM-dd}.");
@@ -85,8 +83,13 @@ public static class ReadingEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound>> DeleteLatestReading(
-        int machineId, HourmarkDbContext db, CancellationToken cancellationToken)
+        int machineId, ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken)
     {
+        if (!await OwnsMachine(machineId, user, db, cancellationToken))
+        {
+            return TypedResults.NotFound();
+        }
+
         int deleted = await db.Readings
             .Where(reading => reading.MachineId == machineId)
             .OrderByDescending(reading => reading.Date)
@@ -96,8 +99,10 @@ public static class ReadingEndpoints
         return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
     }
 
-    private static Task<bool> MachineExists(int id, HourmarkDbContext db, CancellationToken cancellationToken) =>
-        db.Machines.AnyAsync(machine => machine.Id == id, cancellationToken);
+    // Someone else's machine is treated as one that does not exist.
+    private static Task<bool> OwnsMachine(
+        int id, ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken) =>
+        db.Machines.OwnedBy(user).AnyAsync(machine => machine.Id == id, cancellationToken);
 
     private static ProblemHttpResult Refuse(string error) =>
         TypedResults.Problem(error, statusCode: StatusCodes.Status400BadRequest);

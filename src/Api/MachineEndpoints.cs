@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Hourmark.Api.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -6,26 +7,28 @@ namespace Hourmark.Api;
 
 public static class MachineEndpoints
 {
-    public static void MapMachines(this WebApplication app)
+    public static void MapMachines(this RouteGroupBuilder api)
     {
-        RouteGroupBuilder machines = app.MapGroup("/api/machines").WithTags("Machines");
+        RouteGroupBuilder machines = api.MapGroup("/machines").WithTags("Machines");
         machines.MapGet("/", ListMachines);
         machines.MapGet("/{id:int}", GetMachine);
         machines.MapPost("/", CreateMachine);
     }
 
     private static async Task<Ok<List<MachineResponse>>> ListMachines(
-        HourmarkDbContext db, CancellationToken cancellationToken) =>
+        ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken) =>
         TypedResults.Ok(await db.Machines
+            .OwnedBy(user)
             .OrderBy(machine => machine.Name)
             .ThenBy(machine => machine.Id)
             .Select(machine => new MachineResponse(machine.Id, machine.Name, machine.Model, machine.SerialNumber))
             .ToListAsync(cancellationToken));
 
     private static async Task<Results<Ok<MachineResponse>, NotFound>> GetMachine(
-        int id, HourmarkDbContext db, CancellationToken cancellationToken)
+        int id, ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken)
     {
         MachineResponse? found = await db.Machines
+            .OwnedBy(user)
             .Where(machine => machine.Id == id)
             .Select(machine => new MachineResponse(machine.Id, machine.Name, machine.Model, machine.SerialNumber))
             .SingleOrDefaultAsync(cancellationToken);
@@ -34,10 +37,11 @@ public static class MachineEndpoints
     }
 
     private static async Task<Created<MachineResponse>> CreateMachine(
-        CreateMachineRequest request, HourmarkDbContext db, CancellationToken cancellationToken)
+        CreateMachineRequest request, ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken)
     {
         Machine machine = new()
         {
+            OwnerId = user.GetUserId(),
             Name = request.Name.Trim(),
             Model = request.Model?.Trim(),
             SerialNumber = request.SerialNumber?.Trim(),

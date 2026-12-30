@@ -1,11 +1,55 @@
+using System.Threading.RateLimiting;
 using Hourmark.Api;
 using Hourmark.Api.Data;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The free Azure database sleeps when nobody uses it. The first question fails while it wakes up, so try again.
 builder.Services.AddDbContext<HourmarkDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Hourmark")));
+    options.UseSqlServer(
+        builder.Configuration.GetConnectionString("Hourmark"), sql => sql.EnableRetryOnFailure()));
+
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.AddAuthorization();
+builder.Services
+    .AddIdentityCore<IdentityUser>(options =>
+    {
+        // Length protects better than demands for special characters.
+        options.Password.RequiredLength = 10;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        // The user name is the email, which RegisterRequest checks. The default list refuses letters such as å.
+        options.User.AllowedUserNameCharacters = "";
+    })
+    .AddEntityFrameworkStores<HourmarkDbContext>()
+    .AddSignInManager();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    // Protects against CSRF: the browser never sends the cookie with a request that another site started.
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+});
+
+int accountRequestsPerMinute = builder.Configuration.GetValue("AccountRequestsPerMinute", 10);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AccountEndpoints.RateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = accountRequestsPerMinute,
+            Window = TimeSpan.FromMinutes(1),
+        }));
+});
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
@@ -18,17 +62,22 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-
-    // Everyone could read and change everything, so these stay closed in production until sign-in exists (step 4).
-    app.MapMachines();
-    app.MapReadings();
 }
 
 // Does not ask the database: every question would wake it and use up the free time on Azure.
 app.MapHealthChecks("/health");
+
+// Everything under /api needs sign-in, except what says AllowAnonymous.
+RouteGroupBuilder api = app.MapGroup("/api").RequireAuthorization();
+api.MapAccount();
+api.MapMachines();
+api.MapReadings();
 
 app.Run();
