@@ -1,0 +1,31 @@
+@api = http://localhost:5278/api
+
+### Add a machine
+POST {{api}}/machines
+Content-Type: application/json
+
+{ "name": "Excavator", "model": "Volvo EC220", "serialNumber": "VCE-1" }
+
+### List machines
+GET {{api}}/machines
+
+### Get one machine
+GET {{api}}/machines/1
+
+### Add a reading
+POST {{api}}/machines/1/readings
+Content-Type: application/json
+
+{ "date": "2026-12-01", "hours": 1060 }
+
+### Refused: lower than the reading before
+POST {{api}}/machines/1/readings
+Content-Type: application/json
+
+{ "date": "2026-12-02", "hours": 900 }
+
+### List readings
+GET {{api}}/machines/1/readings
+
+### Delete the latest reading
+DELETE {{api}}/machines/1/readings/latest
