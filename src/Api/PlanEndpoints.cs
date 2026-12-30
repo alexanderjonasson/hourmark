@@ -19,14 +19,13 @@ public static class PlanEndpoints
         plans.MapDelete("/{planId:int}/done/latest", DeleteLatestDone);
     }
 
-    /// <summary>The start page: every plan on every machine the user owns, most urgent first.</summary>
+    /// <summary>The start page: every plan on every machine the user owns or drives, most urgent first.</summary>
     private static async Task<Ok<List<ServiceResponse>>> ListServices(
         ClaimsPrincipal user, HourmarkDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         // Split query: one question per table however many machines there are, and no reading is sent once per plan.
         // shortcut: reads every reading, fetch only the ones the calculation uses when machines have years of daily readings
-        var machines = await db.Machines
-            .OwnedBy(user)
+        var machines = await db.MachinesVisibleTo(user)
             .Where(machine => machine.Plans.Count > 0)
             .OrderBy(machine => machine.Id)
             .Select(machine => new

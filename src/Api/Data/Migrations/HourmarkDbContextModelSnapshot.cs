@@ -22,6 +22,42 @@ namespace Hourmark.Api.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Hourmark.Api.Data.Driver", b =>
+                {
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("DriverId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("OwnerId", "DriverId");
+
+                    b.HasIndex("DriverId");
+
+                    b.ToTable("Drivers");
+                });
+
+            modelBuilder.Entity("Hourmark.Api.Data.DriverInvite", b =>
+                {
+                    b.Property<byte[]>("TokenHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("TokenHash");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("DriverInvites");
+                });
+
             modelBuilder.Entity("Hourmark.Api.Data.Machine", b =>
                 {
                     b.Property<int>("Id")
@@ -95,11 +131,16 @@ namespace Hourmark.Api.Data.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<string>("EnteredById")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<decimal>("Hours")
                         .HasPrecision(9, 2)
                         .HasColumnType("decimal(9,2)");
 
                     b.HasKey("MachineId", "Date");
+
+                    b.HasIndex("EnteredById");
 
                     b.ToTable("Readings");
                 });
@@ -252,6 +293,30 @@ namespace Hourmark.Api.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Hourmark.Api.Data.Driver", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hourmark.Api.Data.DriverInvite", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Hourmark.Api.Data.Machine", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
@@ -272,6 +337,11 @@ namespace Hourmark.Api.Data.Migrations
 
             modelBuilder.Entity("Hourmark.Api.Data.MachineReading", b =>
                 {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredById")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Hourmark.Api.Data.Machine", null)
                         .WithMany("Readings")
                         .HasForeignKey("MachineId")

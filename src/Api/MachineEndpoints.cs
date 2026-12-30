@@ -8,7 +8,7 @@ namespace Hourmark.Api;
 
 public static class MachineEndpoints
 {
-    private static readonly Expression<Func<Machine, MachineResponse>> ToResponse = machine => new MachineResponse(
+    private static Expression<Func<Machine, MachineResponse>> ToResponse(string userId) => machine => new MachineResponse(
         machine.Id,
         machine.Name,
         machine.Model,
@@ -16,7 +16,8 @@ public static class MachineEndpoints
         machine.Readings
             .OrderByDescending(reading => reading.Date)
             .Select(reading => new ReadingResponse(reading.Date, reading.Hours))
-            .FirstOrDefault());
+            .FirstOrDefault(),
+        machine.OwnerId == userId);
 
     public static void MapMachines(this RouteGroupBuilder api)
     {
@@ -28,20 +29,18 @@ public static class MachineEndpoints
 
     private static async Task<Ok<List<MachineResponse>>> ListMachines(
         ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await db.Machines
-            .OwnedBy(user)
+        TypedResults.Ok(await db.MachinesVisibleTo(user)
             .OrderBy(machine => machine.Name)
             .ThenBy(machine => machine.Id)
-            .Select(ToResponse)
+            .Select(ToResponse(user.GetUserId()))
             .ToListAsync(cancellationToken));
 
     private static async Task<Results<Ok<MachineResponse>, NotFound>> GetMachine(
         int id, ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken)
     {
-        MachineResponse? found = await db.Machines
-            .OwnedBy(user)
+        MachineResponse? found = await db.MachinesVisibleTo(user)
             .Where(machine => machine.Id == id)
-            .Select(ToResponse)
+            .Select(ToResponse(user.GetUserId()))
             .SingleOrDefaultAsync(cancellationToken);
 
         return found is null ? TypedResults.NotFound() : TypedResults.Ok(found);
@@ -62,6 +61,6 @@ public static class MachineEndpoints
 
         return TypedResults.Created(
             $"/api/machines/{machine.Id}",
-            new MachineResponse(machine.Id, machine.Name, machine.Model, machine.SerialNumber, LatestReading: null));
+            new MachineResponse(machine.Id, machine.Name, machine.Model, machine.SerialNumber, LatestReading: null, IsOwner: true));
     }
 }

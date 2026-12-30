@@ -19,7 +19,7 @@ public static class ReadingEndpoints
     private static async Task<Results<Ok<List<ReadingResponse>>, NotFound>> ListReadings(
         int machineId, ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken)
     {
-        if (!await OwnsMachine(machineId, user, db, cancellationToken))
+        if (!await SeesMachine(machineId, user, db, cancellationToken))
         {
             return TypedResults.NotFound();
         }
@@ -39,7 +39,7 @@ public static class ReadingEndpoints
         TimeProvider time,
         CancellationToken cancellationToken)
     {
-        if (!await OwnsMachine(machineId, user, db, cancellationToken))
+        if (!await SeesMachine(machineId, user, db, cancellationToken))
         {
             return TypedResults.NotFound();
         }
@@ -53,7 +53,13 @@ public static class ReadingEndpoints
             return Refuse(error);
         }
 
-        db.Readings.Add(new MachineReading { MachineId = machineId, Date = request.Date, Hours = request.Hours });
+        db.Readings.Add(new MachineReading
+        {
+            MachineId = machineId,
+            Date = request.Date,
+            Hours = request.Hours,
+            EnteredById = user.GetUserId(),
+        });
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -68,27 +74,41 @@ public static class ReadingEndpoints
             $"/api/machines/{machineId}/readings", new ReadingResponse(request.Date, request.Hours));
     }
 
-    private static async Task<Results<NoContent, NotFound>> DeleteLatestReading(
+    private static async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteLatestReading(
         int machineId, ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken)
     {
-        if (!await OwnsMachine(machineId, user, db, cancellationToken))
+        string userId = user.GetUserId();
+        var latest = await db.MachinesVisibleTo(user)
+            .Where(machine => machine.Id == machineId)
+            .SelectMany(machine => machine.Readings, (machine, reading) => new
+            {
+                reading.Date,
+                MayDelete = machine.OwnerId == userId || reading.EnteredById == userId,
+            })
+            .OrderByDescending(reading => reading.Date)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (latest is null)
         {
             return TypedResults.NotFound();
         }
 
-        int deleted = await db.Readings
-            .Where(reading => reading.MachineId == machineId)
-            .OrderByDescending(reading => reading.Date)
-            .Take(1)
+        // Otherwise a driver could remove the whole history, one reading at a time.
+        if (!latest.MayDelete)
+        {
+            return Refuse("Somebody else entered this reading. Ask the owner to remove it.");
+        }
+
+        await db.Readings
+            .Where(reading => reading.MachineId == machineId && reading.Date == latest.Date)
             .ExecuteDeleteAsync(cancellationToken);
 
-        return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+        return TypedResults.NoContent();
     }
 
-    // Someone else's machine is treated as one that does not exist.
-    private static Task<bool> OwnsMachine(
+    // A machine the user neither owns nor drives is treated as one that does not exist.
+    private static Task<bool> SeesMachine(
         int id, ClaimsPrincipal user, HourmarkDbContext db, CancellationToken cancellationToken) =>
-        db.Machines.OwnedBy(user).AnyAsync(machine => machine.Id == id, cancellationToken);
+        db.MachinesVisibleTo(user).AnyAsync(machine => machine.Id == id, cancellationToken);
 
     private static ProblemHttpResult Refuse(string error) =>
         TypedResults.Problem(error, statusCode: StatusCodes.Status400BadRequest);

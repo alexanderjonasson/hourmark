@@ -21,7 +21,7 @@ public class MachineTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         MachineResponse? saved = await _client.GetFromJsonAsync<MachineResponse>(response.Headers.Location);
         Assert.NotNull(saved);
-        Assert.Equal(new MachineResponse(saved.Id, "Excavator", "Volvo EC220", "VCE-1", null), saved);
+        Assert.Equal(new MachineResponse(saved.Id, "Excavator", "Volvo EC220", "VCE-1", null, IsOwner: true), saved);
     }
 
     [Fact]

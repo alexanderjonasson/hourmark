@@ -1,7 +1,8 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Machine, type Service, SIGNED_OUT } from './api.ts'
+import { Drivers, Join } from './Drivers.tsx'
 import { Waiting } from './Form.tsx'
-import { AddMachine, MachineRow } from './Machine.tsx'
+import { AddMachine, MachineRow, Unfold } from './Machine.tsx'
 import { summarize, today } from './service.ts'
 import { SignIn } from './SignIn.tsx'
 
@@ -70,8 +71,10 @@ function Page({ demo, hash }: { demo: boolean; hash: string }) {
     window.dispatchEvent(new Event(SIGNED_OUT))
   }
 
+  const invite = /^#\/join\/(.+)$/.exec(hash)?.[1]
+
   function content() {
-    if (signedOut) return <SignIn onSignedIn={load} />
+    if (signedOut) return <SignIn key={String(!!invite)} invited={!!invite} onSignedIn={load} />
     if (failure) {
       return (
         <div className="top">
@@ -98,8 +101,12 @@ function Page({ demo, hash }: { demo: boolean; hash: string }) {
       )
     }
 
+    if (invite) return <Join key={invite} token={invite} change={change} />
+
     const { late, next } = summarize(data.services, today())
     const machines = order.current.flatMap((id) => data.machines.find((machine) => machine.id === id) ?? [])
+    const owns = machines.some(({ isOwner }) => isOwner)
+    const drives = machines.some(({ isOwner }) => !isOwner)
     return (
       <>
         <div className="top">
@@ -131,11 +138,36 @@ function Page({ demo, hash }: { demo: boolean; hash: string }) {
         ))}
         {!demo && (
           <>
-            <AddMachine open={machines.length === 0 || hash === '#/new-machine'} change={change} />
+            {(!drives || owns || hash === '#/new-machine') && (
+              <AddMachine open={machines.length === 0 || hash === '#/new-machine'} change={change} />
+            )}
             <div className="under foot" style={{ '--turn': machines.length } as CSSProperties}>
               <button type="button" className="link side" onClick={() => void signOut()}>
                 Sign out
               </button>
+              <div className="rest">
+                {owns ? (
+                  <>
+                    <a
+                      className="link"
+                      href={hash === '#/drivers' ? '#/' : '#/drivers'}
+                      aria-expanded={hash === '#/drivers'}
+                    >
+                      Drivers
+                    </a>
+                    <Unfold open={hash === '#/drivers'}>
+                      <Drivers />
+                    </Unfold>
+                  </>
+                ) : (
+                  drives &&
+                  hash !== '#/new-machine' && (
+                    <a className="link" href="#/new-machine">
+                      Add a machine of your own
+                    </a>
+                  )
+                )}
+              </div>
             </div>
           </>
         )}

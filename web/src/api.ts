@@ -6,7 +6,11 @@ export type Machine = {
   model: string | null
   serialNumber: string | null
   latestReading: Reading | null
+  /** False when the user drives the machine for somebody else. */
+  isOwner: boolean
 }
+
+export type Driver = { id: string; email: string }
 
 export type Service = {
   machineId: number
@@ -91,4 +95,9 @@ export const api = {
   removePlan: (service: Service) => call('DELETE', plan(service)),
   markAsDone: (service: Service, done: Reading) => call('POST', `${plan(service)}/done`, done),
   removeLatestDone: (service: Service) => call('DELETE', `${plan(service)}/done/latest`),
+
+  drivers: () => call<Driver[]>('GET', '/drivers'),
+  removeDriver: (id: string) => call('DELETE', `/drivers/${id}`),
+  inviteDriver: () => call<{ token: string }>('POST', '/drivers/invites'),
+  join: (token: string) => call('POST', '/drivers/join', { token }),
 }

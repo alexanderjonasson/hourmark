@@ -23,12 +23,14 @@ type RowProps = {
 }
 
 /** Saving removes the form that had the focus. Without this a keyboard would start over from the top of the page. */
-const takeLostFocus = (note: HTMLElement | null) => {
+export const takeLostFocus = (note: HTMLElement | null) => {
   if (document.activeElement === document.body) note?.focus()
 }
 
 export function MachineRow({ machine, services, open, turn, change }: RowProps) {
   const demo = change === null
+  // A driver only enters hours. The API refuses the rest too.
+  const manages = !demo && machine.isOwner
   const now = today()
   const latest = machine.latestReading
   const meter = latest?.hours ?? services[0]?.lastDone?.hours ?? 0
@@ -128,7 +130,7 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
                 style={{ '--due': due ?? meter, '--row': flags.length - 1 - index, '--order': index } as CSSProperties}
               >
                 <span className="stem" />
-                {demo ? (
+                {!manages ? (
                   <div {...point}>{label}</div>
                 ) : (
                   <button
@@ -150,7 +152,7 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
               </li>
             )
           })}
-          {flags.length === 0 && !open && (
+          {flags.length === 0 && !open && manages && (
             <li className="no-plans">
               <a className="link" href={`#/machines/${machine.id}`}>
                 Add the first service plan
@@ -202,7 +204,7 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
         )}
       </div>
       <Unfold open={open}>
-        <Details machine={machine} services={services} save={demo ? null : save} />
+        <Details machine={machine} services={services} manages={manages} save={demo ? null : save} />
       </Unfold>
     </section>
   )
@@ -289,7 +291,7 @@ function ReadingForm(props: {
 }
 
 /** Slides open. Closed content is inert, so the keyboard does not walk into it. */
-function Unfold({ open, children }: { open: boolean; children: ReactNode }) {
+export function Unfold({ open, children }: { open: boolean; children: ReactNode }) {
   const [used, setUsed] = useState(open)
   if (open && !used) setUsed(true)
   return (
@@ -301,7 +303,8 @@ function Unfold({ open, children }: { open: boolean; children: ReactNode }) {
 
 type Save = (action: () => Promise<unknown>, text: string) => Promise<void>
 
-function Details({ machine, services, save }: { machine: Machine; services: Service[]; save: Save | null }) {
+function Details(props: { machine: Machine; services: Service[]; manages: boolean; save: Save | null }) {
+  const { machine, services, manages, save } = props
   return (
     <div className="under details">
       <p className="side about">
@@ -310,6 +313,7 @@ function Details({ machine, services, save }: { machine: Machine; services: Serv
           .map((line) => (
             <span key={line}>{line}</span>
           ))}
+        {!machine.isOwner && <span>You enter the hours. The owner takes care of the services.</span>}
       </p>
       <div className="rest columns">
         <section>
@@ -318,12 +322,12 @@ function Details({ machine, services, save }: { machine: Machine; services: Serv
               <h3>Service plans</h3>
               <ul className="lines">
                 {services.map((service) => (
-                  <PlanLine key={service.planId} service={service} save={save} />
+                  <PlanLine key={service.planId} service={service} save={manages ? save : null} />
                 ))}
               </ul>
             </>
           )}
-          {save && (
+          {manages && save && (
             <>
               <h3>Add a service plan</h3>
               <Form
@@ -440,7 +444,7 @@ function Readings({ machine, save }: { machine: Machine; save: Save | null }) {
   )
 }
 
-function RemoveButton(props: { label: string; question: string; remove: () => Promise<void> }) {
+export function RemoveButton(props: { label: string; question: string; remove: () => Promise<void> }) {
   const [error, setError] = useState('')
   return (
     <>

@@ -10,6 +10,8 @@ public class HourmarkDbContext(DbContextOptions<HourmarkDbContext> options)
     public DbSet<Machine> Machines => Set<Machine>();
     public DbSet<MachineReading> Readings => Set<MachineReading>();
     public DbSet<MachinePlan> Plans => Set<MachinePlan>();
+    public DbSet<Driver> Drivers => Set<Driver>();
+    public DbSet<DriverInvite> DriverInvites => Set<DriverInvite>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,6 +30,22 @@ public class HourmarkDbContext(DbContextOptions<HourmarkDbContext> options)
             // The key is what makes a second reading on the same day impossible, also when two requests race.
             reading.HasKey(r => new { r.MachineId, r.Date });
             reading.Property(r => r.Hours).HasPrecision(9, 2);
+            // SQL Server allows only one way for a delete to spread, and that is through the machine.
+            reading.HasOne<IdentityUser>().WithMany().HasForeignKey(r => r.EnteredById).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<Driver>(driver =>
+        {
+            driver.HasKey(d => new { d.OwnerId, d.DriverId });
+            driver.HasOne<IdentityUser>().WithMany().HasForeignKey(d => d.OwnerId);
+            driver.HasOne<IdentityUser>().WithMany().HasForeignKey(d => d.DriverId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<DriverInvite>(invite =>
+        {
+            invite.HasKey(i => i.TokenHash);
+            invite.Property(i => i.TokenHash).HasMaxLength(32).IsFixedLength();
+            invite.HasOne<IdentityUser>().WithMany().HasForeignKey(i => i.OwnerId);
         });
 
         modelBuilder.Entity<MachinePlan>(plan =>
