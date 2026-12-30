@@ -8,4 +8,5 @@ public class Machine
     public string? Model { get; set; }
     public string? SerialNumber { get; set; }
     public List<MachineReading> Readings { get; } = [];
+    public List<MachinePlan> Plans { get; } = [];
 }

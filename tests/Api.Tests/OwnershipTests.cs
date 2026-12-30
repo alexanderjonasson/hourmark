@@ -52,6 +52,11 @@ public class OwnershipTests(ApiFixture api)
     [InlineData("GET", "/api/machines/1/readings")]
     [InlineData("POST", "/api/machines/1/readings")]
     [InlineData("DELETE", "/api/machines/1/readings/latest")]
+    [InlineData("GET", "/api/services")]
+    [InlineData("POST", "/api/machines/1/plans")]
+    [InlineData("DELETE", "/api/machines/1/plans/1")]
+    [InlineData("POST", "/api/machines/1/plans/1/done")]
+    [InlineData("DELETE", "/api/machines/1/plans/1/done/latest")]
     [InlineData("POST", "/api/account/logout")]
     public async Task Without_sign_in_the_answer_is_401(string method, string path)
     {

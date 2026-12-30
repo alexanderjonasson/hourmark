@@ -9,6 +9,7 @@ public class HourmarkDbContext(DbContextOptions<HourmarkDbContext> options)
 {
     public DbSet<Machine> Machines => Set<Machine>();
     public DbSet<MachineReading> Readings => Set<MachineReading>();
+    public DbSet<MachinePlan> Plans => Set<MachinePlan>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,6 +28,22 @@ public class HourmarkDbContext(DbContextOptions<HourmarkDbContext> options)
             // The key is what makes a second reading on the same day impossible, also when two requests race.
             reading.HasKey(r => new { r.MachineId, r.Date });
             reading.Property(r => r.Hours).HasPrecision(9, 2);
+        });
+
+        modelBuilder.Entity<MachinePlan>(plan =>
+        {
+            plan.Property(p => p.Name).HasMaxLength(100);
+            plan.HasIndex(p => new { p.MachineId, p.Name }).IsUnique();
+            plan.HasMany(p => p.Done).WithOne().HasForeignKey(done => done.PlanId);
+            plan.ToTable(table => table.HasCheckConstraint(
+                "CK_Plans_Interval", "[IntervalHours] IS NOT NULL OR [IntervalMonths] IS NOT NULL"));
+        });
+
+        modelBuilder.Entity<PlanDone>(done =>
+        {
+            // Two services on the same day are both kept, but a double click is not a second service.
+            done.HasKey(d => new { d.PlanId, d.Date, d.Hours });
+            done.Property(d => d.Hours).HasPrecision(9, 2);
         });
     }
 }

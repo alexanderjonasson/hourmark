@@ -42,5 +42,26 @@ GET {{api}}/machines/1/readings
 ### Delete the latest reading
 DELETE {{api}}/machines/1/readings/latest
 
+### Add a service plan (hours, months or both)
+POST {{api}}/machines/1/plans
+Content-Type: application/json
+
+{ "name": "Engine oil", "intervalHours": 250, "intervalMonths": 12 }
+
+### Mark as done
+POST {{api}}/machines/1/plans/1/done
+Content-Type: application/json
+
+{ "date": "2026-03-01", "hours": 1000 }
+
+### Start page: all plans, most urgent first
+GET {{api}}/services
+
+### Undo the latest "done"
+DELETE {{api}}/machines/1/plans/1/done/latest
+
+### Delete the plan and its history
+DELETE {{api}}/machines/1/plans/1
+
 ### Sign out
 POST {{api}}/account/logout

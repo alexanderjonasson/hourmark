@@ -22,8 +22,8 @@ public static class ReadingRules
             return $"There is already a reading from {Format(newReading.Date)}.";
         }
 
-        Reading? before = savedReadings.Where(reading => reading.Date < newReading.Date).MaxBy(reading => reading.Date);
-        Reading? after = savedReadings.Where(reading => reading.Date > newReading.Date).MinBy(reading => reading.Date);
+        Reading? before = savedReadings.Where(reading => reading.Date < newReading.Date).MaxBy(reading => (reading.Date, reading.Hours));
+        Reading? after = savedReadings.Where(reading => reading.Date > newReading.Date).MinBy(reading => (reading.Date, reading.Hours));
 
         if (newReading.Hours < before?.Hours)
         {

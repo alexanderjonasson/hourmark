@@ -1,15 +1,19 @@
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Hourmark.Api;
 using Hourmark.Api.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // The free Azure database sleeps when nobody uses it. The first question fails while it wakes up, so try again.
 builder.Services.AddDbContext<HourmarkDbContext>(options =>
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("Hourmark"), sql => sql.EnableRetryOnFailure()));
+    options
+        .UseSqlServer(builder.Configuration.GetConnectionString("Hourmark"), sql => sql.EnableRetryOnFailure())
+        // Hours is part of the key of PlanDone. MeterChecks refuses more decimals than the column holds.
+        .ConfigureWarnings(warnings => warnings.Ignore(SqlServerEventId.DecimalTypeKeyWarning)));
 
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.AddAuthorization();
@@ -54,6 +58,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHealthChecks();
 // In Development a malformed body would otherwise throw and answer 500 instead of 400.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
@@ -79,5 +85,6 @@ RouteGroupBuilder api = app.MapGroup("/api").RequireAuthorization();
 api.MapAccount();
 api.MapMachines();
 api.MapReadings();
+api.MapPlans();
 
 app.Run();
