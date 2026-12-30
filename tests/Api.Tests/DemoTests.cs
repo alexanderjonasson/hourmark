@@ -11,7 +11,7 @@ namespace Hourmark.Api.Tests;
 /// <summary>The demo must work without an account and without a database, so these tests have neither.</summary>
 public class DemoTests(DemoTests.NoDatabase api) : IClassFixture<DemoTests.NoDatabase>
 {
-    private static readonly JsonSerializerOptions Json =
+    internal static readonly JsonSerializerOptions Json =
         new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     [Fact]

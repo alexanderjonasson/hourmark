@@ -81,6 +81,15 @@ DELETE {{api}}/drivers/paste-the-id-here
 ### Sign out
 POST {{api}}/account/logout
 
+### Get a test account with made-up machines, as Owner or Driver. It is deleted after a day
+POST {{api}}/account/test
+Content-Type: application/json
+
+{ "role": "Owner" }
+
+### Is this a test account?
+GET {{api}}/account
+
 ### Demo: made-up machines, without sign-in
 GET {{api}}/demo/services
 

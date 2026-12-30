@@ -21,6 +21,19 @@ public sealed record LoginRequest
     public required string Password { get; init; }
 }
 
+public enum TestRole
+{
+    Owner,
+    Driver,
+}
+
+public sealed record StartTestRequest
+{
+    public required TestRole Role { get; init; }
+}
+
+public sealed record AccountResponse(bool IsTest);
+
 public sealed record CreateMachineRequest
 {
     [Required, MaxLength(100)]

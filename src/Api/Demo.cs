@@ -1,3 +1,4 @@
+using Hourmark.Api.Data;
 using Hourmark.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -32,6 +33,33 @@ public static class Demo
                 machine.Id, machine.Name, plan.Id, plan.Name, plan.IntervalHours, plan.IntervalMonths,
                 machine.Readings, [plan.LastDone], today))
             .MostUrgentFirst();
+
+    /// <summary>The same machines to save in the database, for a visitor who tries the app as owner or driver.</summary>
+    public static List<Machine> CopyMachines(string ownerId, string driverId, DateOnly today) =>
+        CreateMachines(today).ConvertAll(demo =>
+        {
+            Machine machine = new()
+            {
+                OwnerId = ownerId,
+                Name = demo.Name,
+                Model = demo.Model,
+                SerialNumber = demo.SerialNumber,
+            };
+            machine.Readings.AddRange(demo.Readings.Select(reading => new MachineReading
+            {
+                Date = reading.Date,
+                Hours = reading.Hours,
+                EnteredById = driverId,
+            }));
+            machine.Plans.AddRange(demo.Plans.Select(plan => new MachinePlan
+            {
+                Name = plan.Name,
+                IntervalHours = plan.IntervalHours,
+                IntervalMonths = plan.IntervalMonths,
+                Done = { new PlanDone { Date = plan.LastDone.Date, Hours = plan.LastDone.Hours } },
+            }));
+            return machine;
+        });
 
     private static List<MachineResponse> ListMachines(DateOnly today) =>
         CreateMachines(today).ConvertAll(machine => new MachineResponse(

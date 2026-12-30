@@ -9,7 +9,7 @@ test('a visitor tries the demo, creates an account and gets a first forecast and
   browser,
 }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'Try the demo' }).click()
+  await page.getByRole('link', { name: 'just look at the demo' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Brake inspection on Dumper is')
   await page.getByLabel('Hours on Excavator').fill('1235')
   await expect(page.getByText('Not saved in the demo')).toBeVisible()
@@ -62,4 +62,23 @@ test('a visitor tries the demo, creates an account and gets a first forecast and
 
   await page.reload()
   await expect(page.getByLabel('Hours on Excavator')).toHaveValue('1210')
+})
+
+test('a visitor tests as driver and then as owner', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Test as driver' }).click()
+  await expect(page.getByText('You are testing as a driver.')).toBeVisible()
+  await page.getByLabel('Hours on Excavator').fill('1210')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('1210 h is saved.')).toBeVisible()
+  await expect(page.getByText('Mark as done')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Leave the test' }).click()
+  await page.getByRole('button', { name: 'Test as owner' }).click()
+  await expect(page.getByText('You are testing as the owner.')).toBeVisible()
+  // A new copy, so the driver's hours are not here.
+  await expect(page.getByLabel('Hours on Excavator')).toHaveValue('1200')
+  await page.getByRole('button', { name: /^Brake inspection/ }).click()
+  await page.getByRole('button', { name: 'Mark as done', exact: true }).click()
+  await expect(page.getByText('Brake inspection is marked as done.')).toBeVisible()
 })

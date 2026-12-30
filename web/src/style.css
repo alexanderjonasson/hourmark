@@ -121,8 +121,17 @@ h1 strong {
   max-width: 60ch;
   margin-top: 16px;
 }
+.tests {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
 .top .hint {
-  margin-top: 6px;
+  max-width: 60ch;
+  margin-top: 12px;
+}
+.top .hint .link {
+  min-height: 0;
 }
 
 /* The tape */

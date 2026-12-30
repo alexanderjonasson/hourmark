@@ -162,6 +162,19 @@ namespace Hourmark.Api.Data.Migrations
                     b.ToTable("PlanDone");
                 });
 
+            modelBuilder.Entity("Hourmark.Api.Data.TestAccount", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("TestAccounts");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser", b =>
                 {
                     b.Property<string>("Id")
@@ -354,6 +367,15 @@ namespace Hourmark.Api.Data.Migrations
                     b.HasOne("Hourmark.Api.Data.MachinePlan", null)
                         .WithMany("Done")
                         .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Hourmark.Api.Data.TestAccount", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithOne()
+                        .HasForeignKey("Hourmark.Api.Data.TestAccount", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
