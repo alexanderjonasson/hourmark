@@ -31,6 +31,10 @@ jobs:
       - name: Check that the migrations match the model
         run: dotnet ef migrations has-pending-model-changes --project src/Api --no-build
       - run: dotnet test --no-build
+      - name: Try the whole app in Chrome
+        run: |
+          dotnet ef database update --project src/Api --no-build
+          npm run test:browser --prefix web
 
   deploy:
     needs: test

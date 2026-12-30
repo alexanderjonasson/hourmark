@@ -49,9 +49,7 @@ async function call<T>(method: string, path: string, body?: object): Promise<T> 
   // Refusals come as { detail }, checks of single fields as { errors: { Name: [...] } }.
   const problem = await response.json().catch(() => ({}))
   throw new Error(
-    problem.detail ??
-      (problem.errors && Object.values(problem.errors).flat().join(' ')) ??
-      explain(response.status),
+    problem.detail ?? (problem.errors && Object.values(problem.errors).flat().join(' ')) ?? explain(response.status),
   )
 }
 
@@ -70,24 +68,26 @@ function explain(status: number) {
 
 const plan = (service: Service) => `/machines/${service.machineId}/plans/${service.planId}`
 
+/** The demo answers in the same way as the real machines, but only to questions. */
+const from = (demo: boolean) => (demo ? '/demo' : '')
+
 export const api = {
   register: (email: string, password: string) => call('POST', '/account/register', { email, password }),
   login: (email: string, password: string) => call('POST', '/account/login', { email, password }),
   logout: () => call('POST', '/account/logout'),
 
-  services: () => call<Service[]>('GET', '/services'),
-  machines: () => call<Machine[]>('GET', '/machines'),
+  services: (demo: boolean) => call<Service[]>('GET', `${from(demo)}/services`),
+  machines: (demo: boolean) => call<Machine[]>('GET', `${from(demo)}/machines`),
   addMachine: (machine: { name: string; model: string | null; serialNumber: string | null }) =>
     call<Machine>('POST', '/machines', machine),
 
-  readings: (machineId: number) => call<Reading[]>('GET', `/machines/${machineId}/readings`),
+  readings: (machineId: number, demo: boolean) =>
+    call<Reading[]>('GET', `${from(demo)}/machines/${machineId}/readings`),
   addReading: (machineId: number, reading: Reading) => call('POST', `/machines/${machineId}/readings`, reading),
   removeLatestReading: (machineId: number) => call('DELETE', `/machines/${machineId}/readings/latest`),
 
-  addPlan: (
-    machineId: number,
-    plan: { name: string; intervalHours: number | null; intervalMonths: number | null },
-  ) => call('POST', `/machines/${machineId}/plans`, plan),
+  addPlan: (machineId: number, plan: { name: string; intervalHours: number | null; intervalMonths: number | null }) =>
+    call('POST', `/machines/${machineId}/plans`, plan),
   removePlan: (service: Service) => call('DELETE', plan(service)),
   markAsDone: (service: Service, done: Reading) => call('POST', `${plan(service)}/done`, done),
   removeLatestDone: (service: Service) => call('DELETE', `${plan(service)}/done/latest`),

@@ -94,5 +94,6 @@ api.MapAccount();
 api.MapMachines();
 api.MapReadings();
 api.MapPlans();
+api.MapDemo();
 
 app.Run();

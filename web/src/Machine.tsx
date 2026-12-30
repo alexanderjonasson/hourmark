@@ -13,7 +13,14 @@ const MAX_PREVIEW = 500
 const FLIP_AFTER = 312
 
 type Note = { text: string; undo?: () => Promise<unknown> }
-type RowProps = { machine: Machine; services: Service[]; open: boolean; turn: number; change: Change }
+type RowProps = {
+  machine: Machine
+  services: Service[]
+  open: boolean
+  turn: number
+  /** Null in the demo, where nothing can be saved. */
+  change: Change | null
+}
 
 /** Saving removes the form that had the focus. Without this a keyboard would start over from the top of the page. */
 const takeLostFocus = (note: HTMLElement | null) => {
@@ -21,6 +28,7 @@ const takeLostFocus = (note: HTMLElement | null) => {
 }
 
 export function MachineRow({ machine, services, open, turn, change }: RowProps) {
+  const demo = change === null
   const now = today()
   const latest = machine.latestReading
   const meter = latest?.hours ?? services[0]?.lastDone?.hours ?? 0
@@ -44,7 +52,7 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
   /** Saves and tells what happened in this row. */
   async function save(action: () => Promise<unknown>, text: string, undo?: () => Promise<unknown>) {
     setNote(null)
-    await change(action)
+    await change?.(action)
     setNote({ text, undo })
     setMarking(null)
   }
@@ -53,7 +61,9 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
     <section
       className={open ? 'machine open' : 'machine'}
       aria-labelledby={`machine-${machine.id}`}
-      style={{ '--hours': preview ?? meter, '--start': meter - 300, '--turn': turn, '--rows': flags.length } as CSSProperties}
+      style={
+        { '--hours': preview ?? meter, '--start': meter - 300, '--turn': turn, '--rows': flags.length } as CSSProperties
+      }
     >
       <Tape
         hours={preview ?? meter}
@@ -67,7 +77,11 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
       <div className="under">
         <div className="side">
           <h2 id={`machine-${machine.id}`}>
-            <a className="name" href={open ? '#/' : `#/machines/${machine.id}`} aria-expanded={open}>
+            <a
+              className="name"
+              href={open ? (demo ? '#/demo' : '#/') : `${demo ? '#/demo' : '#/machines'}/${machine.id}`}
+              aria-expanded={open}
+            >
               {machine.name}
             </a>
           </h2>
@@ -75,7 +89,10 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
             key={latest ? `${latest.date} ${latest.hours}` : ''}
             machine={machine}
             now={now}
-            onPreview={(typed) => setPreview(typed !== null && typed >= meter && typed <= meter + MAX_PREVIEW ? typed : null)}
+            demo={demo}
+            onPreview={(typed) =>
+              setPreview(typed !== null && typed >= meter && typed <= meter + MAX_PREVIEW ? typed : null)
+            }
             save={async (reading) => {
               await save(
                 () => api.addReading(machine.id, reading),
@@ -88,36 +105,51 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
         </div>
 
         <ul className="flags" aria-label={`Services on ${machine.name}`}>
-          {flags.map(({ service, shown, due }, index) => (
-            <li
-              key={service.planId}
-              className={`flag${shown.late ? ' late' : ''}${due === null ? ' unplaced' : ''}${due !== null && due - meter > FLIP_AFTER ? ' flip' : ''}${due !== null && due < meter ? ' behind' : ''}`}
-              style={{ '--due': due ?? meter, '--row': flags.length - 1 - index, '--order': index } as CSSProperties}
-            >
-              <span className="stem" />
-              <button
-                type="button"
-                id={`plan-${service.planId}`}
-                aria-expanded={marking === service.planId}
-                onPointerEnter={() => setPointed(service.planId)}
-                onPointerLeave={() => setPointed(null)}
-                onFocus={() => setPointed(service.planId)}
-                onBlur={() => setPointed(null)}
-                onClick={() => {
-                  setNote(null)
-                  setMarking(marking === service.planId ? null : service.planId)
-                }}
-              >
+          {flags.map(({ service, shown, due }, index) => {
+            const label = (
+              <>
                 <b>{service.planName}</b>
                 <small>
                   {service.forecast.dueDate === null
                     ? shown.why
                     : `${shown.late ? 'was due ' : service.forecast.reason === 'Hours' ? 'about ' : ''}${shown.date}, ${shown.value} ${shown.unit}`}
                 </small>
-                <span className="do">Mark as done</span>
-              </button>
-            </li>
-          ))}
+              </>
+            )
+            const point = {
+              className: 'label',
+              onPointerEnter: () => setPointed(service.planId),
+              onPointerLeave: () => setPointed(null),
+            }
+            return (
+              <li
+                key={service.planId}
+                className={`flag${shown.late ? ' late' : ''}${due === null ? ' unplaced' : ''}${due !== null && due - meter > FLIP_AFTER ? ' flip' : ''}${due !== null && due < meter ? ' behind' : ''}`}
+                style={{ '--due': due ?? meter, '--row': flags.length - 1 - index, '--order': index } as CSSProperties}
+              >
+                <span className="stem" />
+                {demo ? (
+                  <div {...point}>{label}</div>
+                ) : (
+                  <button
+                    {...point}
+                    type="button"
+                    id={`plan-${service.planId}`}
+                    aria-expanded={marking === service.planId}
+                    onFocus={() => setPointed(service.planId)}
+                    onBlur={() => setPointed(null)}
+                    onClick={() => {
+                      setNote(null)
+                      setMarking(marking === service.planId ? null : service.planId)
+                    }}
+                  >
+                    {label}
+                    <span className="do">Mark as done</span>
+                  </button>
+                )}
+              </li>
+            )
+          })}
           {flags.length === 0 && !open && (
             <li className="no-plans">
               <a className="link" href={`#/machines/${machine.id}`}>
@@ -170,7 +202,7 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
         )}
       </div>
       <Unfold open={open}>
-        <Details machine={machine} services={services} save={save} />
+        <Details machine={machine} services={services} save={demo ? null : save} />
       </Unfold>
     </section>
   )
@@ -180,10 +212,11 @@ export function MachineRow({ machine, services, open, turn, change }: RowProps) 
 function ReadingForm(props: {
   machine: Machine
   now: string
+  demo: boolean
   onPreview: (typed: number | null) => void
   save: (reading: Reading) => Promise<void>
 }) {
-  const { machine, now } = props
+  const { machine, now, demo } = props
   const latest = machine.latestReading
   const saved = latest ? String(latest.hours) : ''
   const [typed, setTyped] = useState(saved)
@@ -203,7 +236,7 @@ function ReadingForm(props: {
       className="reading"
       onSubmit={async (event) => {
         event.preventDefault()
-        if (!changed || saving.current) return
+        if (!changed || demo || saving.current) return
         const date = String(new FormData(event.currentTarget).get('date'))
         saving.current = true
         try {
@@ -234,7 +267,7 @@ function ReadingForm(props: {
         />
         <span>h</span>
       </label>
-      {changed ? (
+      {changed && !demo ? (
         <div className="save">
           <input type="date" name="date" aria-label="Date of the reading" required max={now} defaultValue={now} />
           <button type="submit" className="button">
@@ -242,7 +275,13 @@ function ReadingForm(props: {
           </button>
         </div>
       ) : (
-        <p className="when">{latest ? `on ${formatDate(latest.date, now)}` : 'Write what the meter shows'}</p>
+        <p className="when">
+          {changed
+            ? 'Not saved in the demo'
+            : latest
+              ? `on ${formatDate(latest.date, now)}`
+              : 'Write what the meter shows'}
+        </p>
       )}
       <div role="alert">{error && <p className="error">{error}</p>}</div>
     </form>
@@ -262,7 +301,7 @@ function Unfold({ open, children }: { open: boolean; children: ReactNode }) {
 
 type Save = (action: () => Promise<unknown>, text: string) => Promise<void>
 
-function Details({ machine, services, save }: { machine: Machine; services: Service[]; save: Save }) {
+function Details({ machine, services, save }: { machine: Machine; services: Service[]; save: Save | null }) {
   return (
     <div className="under details">
       <p className="side about">
@@ -284,27 +323,38 @@ function Details({ machine, services, save }: { machine: Machine; services: Serv
               </ul>
             </>
           )}
-          <h3>Add a service plan</h3>
-          <Form
-            key={services.length}
-            submit="Add plan"
-            onSubmit={({ name = '', hours, months }) =>
-              save(
-                () =>
-                  api.addPlan(machine.id, {
-                    name,
-                    intervalHours: hours ? Number(hours) : null,
-                    intervalMonths: months ? Number(months) : null,
-                  }),
-                `${name.trim()} is added.`,
-              )
-            }
-          >
-            <Field label="Service" name="name" required maxLength={100} autoComplete="off" hint="For example Engine oil" />
-            <Field label="Every (hours)" name="hours" type="number" min={1} max={20000} step={1} />
-            <Field label="Every (months)" name="months" type="number" min={1} max={120} step={1} />
-          </Form>
-          <p className="hint">Fill in hours, months or both. The one that comes first counts.</p>
+          {save && (
+            <>
+              <h3>Add a service plan</h3>
+              <Form
+                key={services.length}
+                submit="Add plan"
+                onSubmit={({ name = '', hours, months }) =>
+                  save(
+                    () =>
+                      api.addPlan(machine.id, {
+                        name,
+                        intervalHours: hours ? Number(hours) : null,
+                        intervalMonths: months ? Number(months) : null,
+                      }),
+                    `${name.trim()} is added.`,
+                  )
+                }
+              >
+                <Field
+                  label="Service"
+                  name="name"
+                  required
+                  maxLength={100}
+                  autoComplete="off"
+                  hint="For example Engine oil"
+                />
+                <Field label="Every (hours)" name="hours" type="number" min={1} max={20000} step={1} />
+                <Field label="Every (months)" name="months" type="number" min={1} max={120} step={1} />
+              </Form>
+              <p className="hint">Fill in hours, months or both. The one that comes first counts.</p>
+            </>
+          )}
         </section>
         <Readings machine={machine} save={save} />
       </div>
@@ -312,7 +362,7 @@ function Details({ machine, services, save }: { machine: Machine; services: Serv
   )
 }
 
-function PlanLine({ service, save }: { service: Service; save: Save }) {
+function PlanLine({ service, save }: { service: Service; save: Save | null }) {
   const { planName, lastDone, intervalHours, intervalMonths } = service
   const every = [intervalHours && `${intervalHours} h`, intervalMonths && `${intervalMonths} months`].filter(Boolean)
   return (
@@ -322,40 +372,43 @@ function PlanLine({ service, save }: { service: Service; save: Save }) {
         <br />
         {lastDone ? `Last done ${formatDate(lastDone.date, today())} at ${lastDone.hours} h` : 'Never marked as done'}
       </span>
-      <span className="remove">
-        {lastDone && (
+      {save && (
+        <span className="remove">
+          {lastDone && (
+            <RemoveButton
+              label="Remove last service"
+              question={`Remove ${planName} done on ${lastDone.date} at ${lastDone.hours} h?`}
+              remove={() => save(() => api.removeLatestDone(service), `The last ${planName} is removed.`)}
+            />
+          )}
           <RemoveButton
-            label="Remove last service"
-            question={`Remove ${planName} done on ${lastDone.date} at ${lastDone.hours} h?`}
-            remove={() => save(() => api.removeLatestDone(service), `The last ${planName} is removed.`)}
+            label="Remove plan"
+            question={`Remove ${planName} and everything saved about when it was done? This cannot be undone.`}
+            remove={() => save(() => api.removePlan(service), `${planName} is removed.`)}
           />
-        )}
-        <RemoveButton
-          label="Remove plan"
-          question={`Remove ${planName} and everything saved about when it was done? This cannot be undone.`}
-          remove={() => save(() => api.removePlan(service), `${planName} is removed.`)}
-        />
-      </span>
+        </span>
+      )}
     </li>
   )
 }
 
-function Readings({ machine, save }: { machine: Machine; save: Save }) {
+function Readings({ machine, save }: { machine: Machine; save: Save | null }) {
   const [readings, setReadings] = useState<Reading[] | null>(null)
   const [error, setError] = useState('')
   const now = today()
+  const demo = save === null
 
   // A new machine object means that something was saved and everything was fetched again.
   useEffect(() => {
     let current = true
-    api.readings(machine.id).then(
+    api.readings(machine.id, demo).then(
       (found) => current && (setReadings(found), setError('')),
       (problem: Error) => current && setError(problem.message),
     )
     return () => {
       current = false
     }
-  }, [machine])
+  }, [machine, demo])
 
   const latest = readings?.[0]
   return (
@@ -374,11 +427,13 @@ function Readings({ machine, save }: { machine: Machine; save: Save }) {
             ))}
           </ol>
           {readings.length > SHOWN_READINGS && <p>And {readings.length - SHOWN_READINGS} older.</p>}
-          <RemoveButton
-            label="Remove latest reading"
-            question={`Remove ${latest.hours} h from ${latest.date}?`}
-            remove={() => save(() => api.removeLatestReading(machine.id), `${latest.hours} h is removed.`)}
-          />
+          {save && (
+            <RemoveButton
+              label="Remove latest reading"
+              question={`Remove ${latest.hours} h from ${latest.date}?`}
+              remove={() => save(() => api.removeLatestReading(machine.id), `${latest.hours} h is removed.`)}
+            />
+          )}
         </>
       )}
     </section>
@@ -429,7 +484,14 @@ export function AddMachine({ open, change }: { open: boolean; change: Change }) 
                 })
               }}
             >
-              <Field label="Name" name="name" required maxLength={100} autoComplete="off" hint="For example Excavator" />
+              <Field
+                label="Name"
+                name="name"
+                required
+                maxLength={100}
+                autoComplete="off"
+                hint="For example Excavator"
+              />
               <Field label="Model (optional)" name="model" maxLength={100} autoComplete="off" />
               <Field label="Serial number (optional)" name="serialNumber" maxLength={100} autoComplete="off" />
             </Form>

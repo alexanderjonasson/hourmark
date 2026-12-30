@@ -494,3 +494,6 @@ appsettings.*.local.json
 
 # The React app is built into the API from web/
 src/Api/wwwroot/
+
+# Playwright
+web/test-results/
