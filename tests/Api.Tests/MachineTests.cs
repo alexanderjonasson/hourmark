@@ -4,9 +4,13 @@ using System.Net.Http.Json;
 namespace Hourmark.Api.Tests;
 
 [Collection("Api")]
-public class MachineTests(ApiFixture api)
+public class MachineTests(ApiFixture api) : IAsyncLifetime
 {
-    private readonly HttpClient _client = api.CreateClient();
+    private HttpClient _client = null!;
+
+    public async Task InitializeAsync() => _client = await api.CreateSignedInClientAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task Added_machine_can_be_read_back()
@@ -29,8 +33,7 @@ public class MachineTests(ApiFixture api)
         List<MachineResponse>? machines = await _client.GetFromJsonAsync<List<MachineResponse>>("/api/machines");
 
         Assert.NotNull(machines);
-        List<string> names = machines.Select(machine => machine.Name).ToList();
-        Assert.True(names.IndexOf("Dumper") >= 0 && names.IndexOf("Dumper") < names.IndexOf("Wheel loader"));
+        Assert.Equal(["Dumper", "Wheel loader"], machines.Select(machine => machine.Name));
     }
 
     [Theory]

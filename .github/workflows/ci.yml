@@ -46,6 +46,14 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: dotnet tool restore
+      # Runs while the old version still answers, so a migration must not remove anything the old version uses.
+      - name: Update the database
+        env:
+          AZURE_TOKEN_CREDENTIALS: AzureCliCredential # use the sign-in from the step above
+        run: >-
+          dotnet ef database update --project src/Api --connection
+          "Server=tcp:hourmark-sql.database.windows.net,1433;Database=hourmark;Authentication=Active Directory Default;Encrypt=True;Connect Timeout=60"
       - uses: azure/webapps-deploy@v3
         with:
           app-name: hourmark

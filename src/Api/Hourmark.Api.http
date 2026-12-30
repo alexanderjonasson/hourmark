@@ -1,12 +1,24 @@
 @api = http://localhost:5278/api
 
+### Create an account (also signs in, the cookie is kept for the requests below)
+POST {{api}}/account/register
+Content-Type: application/json
+
+{ "email": "alice@example.com", "password": "correct horse battery" }
+
+### Sign in
+POST {{api}}/account/login
+Content-Type: application/json
+
+{ "email": "alice@example.com", "password": "correct horse battery" }
+
 ### Add a machine
 POST {{api}}/machines
 Content-Type: application/json
 
 { "name": "Excavator", "model": "Volvo EC220", "serialNumber": "VCE-1" }
 
-### List machines
+### List your machines
 GET {{api}}/machines
 
 ### Get one machine
@@ -29,3 +41,6 @@ GET {{api}}/machines/1/readings
 
 ### Delete the latest reading
 DELETE {{api}}/machines/1/readings/latest
+
+### Sign out
+POST {{api}}/account/logout

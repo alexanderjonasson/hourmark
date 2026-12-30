@@ -2,17 +2,17 @@ using System.Net;
 using System.Net.Http.Json;
 using Hourmark.Api.Data;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Hourmark.Api.Tests;
 
 [Collection("Api")]
-public class ReadingTests(ApiFixture api)
+public class ReadingTests(ApiFixture api) : IAsyncLifetime
 {
-    private readonly HttpClient _client = api.CreateClient();
+    private HttpClient _client = null!;
+
+    public async Task InitializeAsync() => _client = await api.CreateSignedInClientAsync();
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task Readings_are_listed_newest_first()
@@ -62,39 +62,13 @@ public class ReadingTests(ApiFixture api)
     [Fact]
     public async Task Double_click_saves_the_reading_once()
     {
-        string readings = await CreateMachineAsync();
-        using HttpClient slower = api
-            .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-                services.ConfigureDbContext<HourmarkDbContext>(options => options.AddInterceptors(new FirstClick()))))
-            .CreateClient();
+        using HttpClient slower = await ApiFixture.SignInNewUserAsync(FirstClick.CreateClient<MachineReading>(api));
+        string readings = await CreateMachineAsync(slower);
 
         HttpResponseMessage response = await slower.PostAsJsonAsync(readings, new { date = "2026-12-29", hours = 1200 });
 
         await AssertRefusedAsync(response, "There is already a reading from 2026-12-29.");
-        Assert.Single(await ListAsync(readings));
-    }
-
-    /// <summary>Saves the same reading on another connection, after the API has checked it but before it is saved.</summary>
-    private sealed class FirstClick : SaveChangesInterceptor
-    {
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            DbContext second = eventData.Context!;
-            MachineReading reading = second.ChangeTracker.Entries<MachineReading>().Single().Entity;
-            DbContextOptions<HourmarkDbContext> options = new DbContextOptionsBuilder<HourmarkDbContext>()
-                .UseSqlServer(second.Database.GetConnectionString()).Options;
-
-            await using HourmarkDbContext first = new(options);
-            first.Readings.Add(new MachineReading
-            {
-                MachineId = reading.MachineId,
-                Date = reading.Date,
-                Hours = reading.Hours,
-            });
-            await first.SaveChangesAsync(cancellationToken);
-            return result;
-        }
+        Assert.Single(await slower.GetFromJsonAsync<List<ReadingResponse>>(readings) ?? []);
     }
 
     [Theory]
@@ -146,9 +120,11 @@ public class ReadingTests(ApiFixture api)
         Assert.Equal(HttpStatusCode.NotFound, (await _client.DeleteAsync($"{readings}/latest")).StatusCode);
     }
 
-    private async Task<string> CreateMachineAsync()
+    private Task<string> CreateMachineAsync() => CreateMachineAsync(_client);
+
+    private static async Task<string> CreateMachineAsync(HttpClient client)
     {
-        HttpResponseMessage response = await _client.PostAsJsonAsync("/api/machines", new { name = "Test machine" });
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/machines", new { name = "Test machine" });
         response.EnsureSuccessStatusCode();
         return $"{response.Headers.Location}/readings";
     }

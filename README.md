@@ -14,10 +14,15 @@ dotnet ef database update --project src/Api
 dotnet run --project src/Api
 ```
 
-The API answers on http://localhost:5278. `src/Api/Hourmark.Api.http` has an example of every request. There is no sign-in yet, so do not put it on the internet.
+The API answers on http://localhost:5278. `src/Api/Hourmark.Api.http` has an example of every request.
 
 Run the tests with `dotnet test` while the database is running. They use a database of their own.
 
+## Accounts
+
+Sign-in uses ASP.NET Core Identity with a cookie. You only see your own machines: someone else's machine answers 404, as if it did not exist.
+A forgotten password cannot be reset, because that needs email, which is not part of version 1.
+
 ## Deployment
 
-Every push to `main` that passes the tests is published to Azure App Service. GitHub signs in with OpenID Connect, so no Azure password is stored. Only the health check is open until sign-in exists: https://hourmark.azurewebsites.net/health
+Every push to `main` that passes the tests is published to Azure App Service. The database is updated first. GitHub signs in with OpenID Connect and the app reaches the database with its own Azure identity, so no password is stored. Health check: https://hourmark.azurewebsites.net/health

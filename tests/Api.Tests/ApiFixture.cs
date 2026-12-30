@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Hourmark.Api.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -16,6 +17,8 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:Hourmark", TestDatabase);
+        // All tests come from the same address and would otherwise stop each other.
+        builder.UseSetting("AccountRequestsPerMinute", "10000");
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new FixedTime()));
     }
 
@@ -26,6 +29,21 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         await db.Database.EnsureDeletedAsync();
         await db.Database.MigrateAsync();
     }
+
+    /// <summary>A browser of its own, signed in to a new account.</summary>
+    public Task<HttpClient> CreateSignedInClientAsync() => SignInNewUserAsync(CreateClient());
+
+    public static async Task<HttpClient> SignInNewUserAsync(HttpClient client)
+    {
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/account/register", new { email = NewEmail(), password = Password });
+        response.EnsureSuccessStatusCode();
+        return client;
+    }
+
+    public const string Password = "correct horse battery";
+
+    public static string NewEmail() => $"{Guid.NewGuid():N}@example.com";
 
     Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
 
